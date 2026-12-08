@@ -88,7 +88,7 @@
           <form id="compress-form"><fieldset>
             <label for="compress-files">PDF files to compress</label>
             <input id="compress-files" name="files" type="file" accept=".pdf,application/pdf" multiple required>
-            <small>Uses lossless PDF stream/object compression and does not resize or re-encode embedded images.</small>
+            <small>Compresses PDF streams and embedded raster images while preserving page dimensions. JPEG-quality settings are controlled to minimize visible quality impact.</small>
             <button type="submit">Compress PDFs</button><button type="button" class="secondary reset">Reset</button>
           </fieldset><p class="status" role="status" aria-live="polite" hidden><span class="spinner" aria-hidden="true"></span><span class="status-text"></span></p><p class="error" role="alert" hidden></p></form>
           <div id="compress-results" class="results" aria-live="polite"></div>

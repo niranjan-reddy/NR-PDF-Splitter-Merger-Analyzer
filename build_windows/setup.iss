@@ -13,6 +13,7 @@ AppPublisher={#MyAppPublisher}
 DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
+UsePreviousAppDir=yes
 PrivilegesRequiredOverridesAllowed=dialog
 AllowNoIcons=no
 SetupIconFile=app-icon.ico
