@@ -122,8 +122,15 @@ and recompressed-image metadata.
 
 ### Signing field history
 
-The Sign PDFs form remembers the latest signing reason, location, and signer
-contact in an offline JSON file under `%LOCALAPPDATA%\NR PDF Workshop\signing-history.json`.
+The **Sign PDFs** section remembers the latest signing reason, location, and signer
+contact in an offline JSON file under:
+
+```text
+%LOCALAPPDATA%\NR PDF Workshop\signing-history.json
+```
+
+For example, this commonly resolves to
+`C:\Users\<Windows-user>\AppData\Local\NR PDF Workshop\signing-history.json`.
 When a field receives focus, the browser datalist offers earlier entries. The
 history is filled with the most recently used value first.
 
@@ -154,15 +161,35 @@ A large gear icon appears beside the application title. It opens the permanent
 User Profile page for name, email, organization, phone, address, Master Password,
 and confirmation.
 
-The profile is stored outside application and installer directories in
-`%APPDATA%\NR PDF Workshop Profile\profile.json`. It is shared across all
-installed versions and is not removed by software installation, repair, upgrade,
-or dedicated uninstall choices. Generated application data is stored separately
-under `%LOCALAPPDATA%\NR PDF Workshop`; generated-output cleanup is independent
-of permanent profile preservation.
+The User Profile is stored in Windows **Roaming AppData**, outside every
+application and installer directory:
+
+```text
+%APPDATA%\NR PDF Workshop Profile\profile.json
+```
+
+For example, for a Windows account named `YourUserName`, the full path is:
+`C:\Users\YourUserName\AppData\Roaming\NR PDF Workshop Profile\profile.json`.
+The profile folder is hidden because `AppData` is hidden in Windows Explorer;
+open it directly by pasting `%APPDATA%\NR PDF Workshop Profile` into the
+Explorer address bar, or run `explorer.exe "$env:APPDATA\NR PDF Workshop Profile"`
+in PowerShell.
+
+The profile is shared across all installed versions and is not removed by
+software installation, repair, upgrade, or uninstall. Signing history, generated
+outputs, logs, and temporary/cache data are separate under:
+
+```text
+%LOCALAPPDATA%\NR PDF Workshop
+```
+
+This commonly resolves to
+`C:\Users\<Windows-user>\AppData\Local\NR PDF Workshop`. Its profile-related
+files are not copied into a version-specific installation folder; generated-output
+cleanup is independent of permanent profile preservation.
 
 Set the Master Password before encryption. PDFs use the supplied document
-Password as the user password and the profile Master Password as the owner
+Password as the user passwordand the profile Master Password as the owner
 password, allowing opening with either password. Do not forget both passwords;
 the Master Password is also used by signing for encrypted PDFs when no separate
 PDF password is supplied.
@@ -206,11 +233,16 @@ browser state. Closing only the browser tab does not necessarily stop the server
 use the Exit icon or Task Manager to end `NR PDF Workshop.exe` if needed. Stopping
 and restarting the application opens it on a newly assigned local port.
 
-The application stores generated output under:
+The application stores generated output under Windows **Local AppData**:
 
 ```text
 %LOCALAPPDATA%\NR PDF Workshop\outputs
 ```
+
+For example: `C:\Users\<Windows-user>\AppData\Local\NR PDF Workshop\outputs`.
+The shared cache area also contains `signing-history.json` and may contain
+`launcher.log`; these files are separate from the User Profile at
+`%APPDATA%\NR PDF Workshop Profile\profile.json`.
 
 Original uploads are temporary and generated files expire after one hour by
 default. Uninstalling removes application files and shortcuts only; it does not
