@@ -3,7 +3,7 @@
 ## License
 
 This is proprietary, source-available software, not open-source software. The
-[NR PDF Workshop Proprietary Non-Commercial License, Version 1.0](LICENSE)
+[NR PDF Workshop Proprietary Non-Commercial License, Version 1.0](LICENSE.txt)
 permits unmodified private non-commercial use and non-commercial use by
 charities and not-for-profit organizations. Commercial use, modifications,
 redistribution, and rebranding require the owner's prior written permission.
