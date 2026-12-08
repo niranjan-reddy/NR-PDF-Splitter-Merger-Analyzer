@@ -97,6 +97,13 @@ Certificate passwords, PDF passwords, private keys, certificates, and uploaded
 PDF files are never written to the signing history. Selective local output
 cleanup removes generated downloads according to the normal expiry policy.
 
+### Exit the desktop application
+
+A red power/Exit icon appears beside the gear User Profile icon. Confirming Exit
+stops the local Waitress server, replaces the page with a stopped confirmation,
+and attempts to close the browser tab. Local profile, master password, signing
+history, cache, and generated files remain untouched.
+
 ### Encrypt PDFs
 
 On the right side of the Sign / Encrypt PDFs tab, upload one or more PDFs and
@@ -148,7 +155,7 @@ A complete Windows installer is available for 64-bit Windows 10 and 11. The
 installer bundles the Python runtime, application dependencies, templates, and
 Waitress server; **Python does not need to be installed separately**.
 
-1. Run `dist/installer/NR-PDF-Workshop-Setup-2.1.2.exe`.
+1. Run `dist/installer/NR-PDF-Workshop-Setup-2.1.3.exe`.
 2. On the Welcome and license pages, review the application details.
 3. Choose the installation location. The wizard supports per-user or elevated
    installation when Windows administrator access is available.
@@ -207,7 +214,7 @@ Office.
 ### Release versioning
 
 The root `VERSION` file is the single source of the application and installer
-version. The current release is `2.1.2`:
+version. The current release is `2.1.3`:
 
 - **Major** increment: breaking changes or a new incompatible application release.
 - **Minor** increment: backward-compatible features, such as tabs, compression, signing, or uninstall enhancements.
@@ -216,7 +223,7 @@ version. The current release is `2.1.2`:
 Bump the version before building:
 
 ```powershell
-python bump_version.py minor   # 2.1.2 -> 2.2.0
+python bump_version.py minor   # 2.1.3 -> 2.2.0
 python bump_version.py patch   # 1.2.0 -> 1.2.1
 python bump_version.py major   # 1.2.1 -> 2.0.0
 ```
@@ -241,7 +248,7 @@ python -m pip install -r requirements.txt pyinstaller
 Build output is written to:
 
 - `dist/NR PDF Workshop/` - standalone on-disk application bundle
-- `dist/installer/NR-PDF-Workshop-Setup-2.1.2.exe` - installable wizard
+- `dist/installer/NR-PDF-Workshop-Setup-2.1.3.exe` - installable wizard
 
 If Inno Setup is installed in another location, set `ISCC` to the full path of
 `ISCC.exe` before running the build script. The installer is generated from

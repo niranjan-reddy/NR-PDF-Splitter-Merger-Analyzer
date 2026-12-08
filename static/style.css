@@ -74,6 +74,9 @@ footer { font-size: .82rem; margin-top: 30px; }
 }
 .title-row { display: flex; align-items: center; gap: 16px; }
 .title-row h1 { margin-right: 0; }
+.title-actions { display: flex; align-items: center; gap: 10px; }
+.exit-button { width: 52px; height: 52px; flex: 0 0 52px; display: inline-grid; place-items: center; border-radius: 50%; font-size: 25px; padding: 0; background: #a12230; box-shadow: 0 6px 18px #152d4026; }
+.exit-button:hover { background: #7f1824; }
 .gear-button { width: 52px; height: 52px; flex: 0 0 52px; display: inline-grid; place-items: center; border-radius: 50%; font-size: 29px; padding: 0; background: #294658; box-shadow: 0 6px 18px #152d4026; }
 .gear-button span { line-height: 1; }
 .profile-dialog { width: min(680px, calc(100vw - 32px)); max-height: calc(100vh - 32px); border: 1px solid #dce4eb; border-radius: 18px; padding: 0; box-shadow: 0 18px 56px #152d4040; }

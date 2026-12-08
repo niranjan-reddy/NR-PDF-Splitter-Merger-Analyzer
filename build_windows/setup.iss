@@ -1,6 +1,6 @@
 #define MyAppName "NR PDF Workshop"
 #ifndef MyAppVersion
-#define MyAppVersion "2.1.2"
+#define MyAppVersion "2.1.3"
 #endif
 #define MyAppPublisher "NR"
 #define MyAppExeName "NR PDF Workshop.exe"

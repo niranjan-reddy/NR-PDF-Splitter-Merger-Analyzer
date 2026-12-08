@@ -2,6 +2,7 @@
 
 import json
 import os
+import threading
 import re
 import shutil
 import tempfile
@@ -39,6 +40,7 @@ def create_app(test_config=None):
     app.config.from_mapping(
         MAX_CONTENT_LENGTH=int(os.environ.get("MAX_UPLOAD_MB", "100")) * 1024 * 1024,
         OUTPUT_TTL_SECONDS=int(os.environ.get("OUTPUT_TTL_SECONDS", "3600")),
+        DESKTOP_MODE=os.environ.get("PDF_DESKTOP_MODE", "0") == "1",
         OUTPUT_DIR=os.environ.get(
             "PDF_OUTPUT_DIR", str(Path(app.instance_path) / "outputs")
         ),
@@ -108,6 +110,16 @@ def create_app(test_config=None):
                 except FileNotFoundError:
                     # Another worker may have removed the same expired output.
                     continue
+
+    @app.post("/api/shutdown")
+    def shutdown():
+        def terminate():
+            time.sleep(0.25)
+            os._exit(0)
+
+        if app.config.get("DESKTOP_MODE") and not app.config.get("TESTING"):
+            threading.Thread(target=terminate, daemon=True).start()
+        return jsonify(message="NR PDF Workshop is shutting down."), 200
 
     @app.get("/api/profile")
     def user_profile():

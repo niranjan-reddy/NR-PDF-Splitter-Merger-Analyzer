@@ -35,6 +35,7 @@ def main():
     data_dir = os.path.join(local_app_data, "NR PDF Workshop")
     os.makedirs(os.path.join(data_dir, "outputs"), exist_ok=True)
     os.environ.setdefault("PDF_OUTPUT_DIR", os.path.join(data_dir, "outputs"))
+    os.environ["PDF_DESKTOP_MODE"] = "1"
 
     port = available_loopback_port()
     url = f"http://127.0.0.1:{port}"

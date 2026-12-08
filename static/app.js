@@ -374,6 +374,18 @@ document.querySelector("#open-profile").addEventListener("click", () => {
   loadProfile().finally(() => profileDialog.showModal());
 });
 document.querySelector("#close-profile").addEventListener("click", () => profileDialog.close());
+document.querySelector("#exit-app").addEventListener("click", async () => {
+  if (!window.confirm("Exit NR PDF Workshop? This stops the local server and closes this application.")) return;
+  try {
+    await fetch("/api/shutdown", { method: "POST" });
+  } catch (_failure) {
+    // The server may terminate before the browser receives a response.
+  }
+  document.body.innerHTML = '<main><section class="card"><h1>NR PDF Workshop stopped</h1><p>You can close this browser tab.</p></section></main>';
+  window.setTimeout(() => {
+    try { window.close(); } catch (_failure) {}
+  }, 300);
+});
 profileDialog.addEventListener("click", (event) => {
   if (event.target === profileDialog) profileDialog.close();
 });

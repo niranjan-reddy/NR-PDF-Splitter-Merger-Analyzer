@@ -200,6 +200,11 @@ class AppTests(unittest.TestCase):
         self.assertNotIn("REMOVEUSERDATA=1", uninstaller_source)
         self.assertIn("REMOVEUSERDATA=0", uninstaller_source)
 
+    def test_shutdown_endpoint_requests_termination(self):
+        response = self.client.post("/api/shutdown")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("shutting down", response.get_json()["message"])
+
     def test_home_and_assets(self):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
@@ -212,9 +217,10 @@ class AppTests(unittest.TestCase):
         self.assertIn(b'id="compress-title"', response.data)
         self.assertIn(b'id="sign-title"', response.data)
         self.assertIn(b'app-version', response.data)
-        self.assertIn(b'v2.1.2', response.data)
+        self.assertIn(b'id="exit-app"', response.data)
+        self.assertIn(b'v2.1.3', response.data)
         version = self.client.get("/api/version")
-        self.assertEqual(version.get_json()["version"], "2.1.2")
+        self.assertEqual(version.get_json()["version"], "2.1.3")
         self.assertGreater(response.data.index(b'id="analyze-title"'),
                            response.data.index(b'id="merge-title"'))
         self.assertIn("script-src 'self'", response.headers["Content-Security-Policy"])
