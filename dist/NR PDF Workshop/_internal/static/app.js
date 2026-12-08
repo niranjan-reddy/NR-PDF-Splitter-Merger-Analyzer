@@ -86,6 +86,22 @@ function showResults(container, data, operation) {
     }
     return;
   }
+  if (operation === "encrypt") {
+    const title = document.createElement("h3");
+    title.textContent = "Your encrypted PDFs are ready";
+    container.append(title);
+    container.append(downloadLink(data.archive, "Download all encrypted PDFs as ZIP"));
+    for (const file of data.files) {
+      const item = document.createElement("div");
+      item.className = "result-item";
+      item.append(downloadLink(file));
+      const detail = document.createElement("small");
+      detail.textContent = `${file.page_count} page${file.page_count === 1 ? "" : "s"} • Open with the document Password or the Master Password`;
+      item.append(detail);
+      container.append(item);
+    }
+    return;
+  }
   if (operation === "compress" || operation === "sign") {
     const title = document.createElement("h3");
     title.textContent = operation === "compress" ? "Your compressed PDFs are ready" : "Your signed PDFs are ready";
@@ -235,6 +251,7 @@ const operationMessages = {
   "document-to-pdf": "Uploading and converting the document. Please keep this page open...",
   compress: "Uploading and compressing PDFs. Please keep this page open...",
   sign: "Uploading PDFs and applying digital signatures. Please keep this page open...",
+  encrypt: "Uploading PDFs and applying password protection. Please keep this page open...",
 };
 
 for (const operation of Object.keys(operationMessages)) {
@@ -331,6 +348,58 @@ function activateTab(button) {
   }
   button.focus();
 }
+
+const profileDialog = document.querySelector("#profile-dialog");
+const profileForm = document.querySelector("#profile-form");
+const profileError = document.querySelector("#profile-error");
+const profileStatus = document.querySelector("#profile-status");
+
+async function loadProfile() {
+  try {
+    const response = await fetch("/api/profile");
+    if (!response.ok) return;
+    const profile = await response.json();
+    for (const field of ["name", "email", "organization", "phone", "address"]) {
+      const input = document.querySelector(`#profile-${field}`);
+      if (input) input.value = profile[field] || "";
+    }
+  } catch (_failure) {
+    // Profile storage is optional and does not block the PDF tools.
+  }
+}
+
+document.querySelector("#open-profile").addEventListener("click", () => {
+  profileError.hidden = true;
+  profileStatus.hidden = true;
+  loadProfile().finally(() => profileDialog.showModal());
+});
+document.querySelector("#close-profile").addEventListener("click", () => profileDialog.close());
+profileDialog.addEventListener("click", (event) => {
+  if (event.target === profileDialog) profileDialog.close();
+});
+profileForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  profileError.hidden = true;
+  profileStatus.hidden = true;
+  const payload = Object.fromEntries(new FormData(profileForm).entries());
+  try {
+    const response = await fetch("/api/profile", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not save profile.");
+    document.querySelector("#profile-master").value = "";
+    document.querySelector("#profile-master-confirm").value = "";
+    profileStatus.textContent = "User Profile saved permanently on this computer.";
+    profileStatus.hidden = false;
+  } catch (failure) {
+    profileError.textContent = failure.message;
+    profileError.hidden = false;
+  }
+});
+loadProfile();
 
 async function loadSigningHistory() {
   try {

@@ -75,7 +75,7 @@ The top navigation separates the workshop into five tools:
 - **Merge PDFs:** combine two or more PDFs in a user-selected order.
 - **Convert to PDF:** convert supported images or Office documents.
 - **Analyze / Compress PDFs:** inspect metadata/page geometry and compress PDF batches.
-- **Sign PDFs:** digitally sign one or more PDFs with a CA-issued certificate.
+- **Sign / Encrypt PDFs:** digitally sign PDFs or password-protect one or more PDFs.
 
 ### Compress PDFs
 
@@ -96,6 +96,34 @@ history is filled with the most recently used value first.
 Certificate passwords, PDF passwords, private keys, certificates, and uploaded
 PDF files are never written to the signing history. Selective local output
 cleanup removes generated downloads according to the normal expiry policy.
+
+### Encrypt PDFs
+
+On the right side of the Sign / Encrypt PDFs tab, upload one or more PDFs and
+enter a document Password. Processing creates password-protected AES-256 PDFs,
+available individually or in a ZIP. Readers may open them using the document
+Password or the permanent Master Password.
+
+Master Password and profile fields are not stored in signing history or normal
+generated output. Treat the profile file and private keys as sensitive local data.
+
+### User Profile and Master Password
+
+A large gear icon appears beside the application title. It opens the permanent
+User Profile page for name, email, organization, phone, address, Master Password,
+and confirmation.
+
+The profile is stored outside application and installer directories in
+`%APPDATA%\NR PDF Workshop Profile\profile.json`. It is shared across all
+installed versions and is not removed by software installation, repair, upgrade,
+or dedicated uninstall choices. Only generated application data in
+`%LOCALAPPDATA%\NR PDF Workshop` is removable.
+
+Set the Master Password before encryption. PDFs use the supplied document
+Password as the user password and the profile Master Password as the owner
+password, allowing opening with either password. Do not forget both passwords;
+the Master Password is also used by signing for encrypted PDFs when no separate
+PDF password is supplied.
 
 ### Sign PDFs
 

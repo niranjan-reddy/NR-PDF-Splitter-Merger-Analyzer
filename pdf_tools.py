@@ -466,6 +466,47 @@ def compress_pdf(upload: FileStorage, destination: Path) -> dict:
     }
 
 
+def encrypt_pdf(upload: FileStorage, destination: Path, document_password: str,
+                master_password: str) -> dict:
+    filename = upload.filename or ""
+    if not filename:
+        raise InputError("Choose a PDF for every encryption upload.")
+    if not filename.lower().endswith(".pdf"):
+        raise InputError(f"'{filename}' must have a .pdf extension.")
+    if not document_password:
+        raise InputError("Enter a Password for the encrypted PDF.")
+    if not master_password:
+        raise InputError("Set a Master Password in the gear/User Profile before encrypting PDFs.")
+
+    upload.stream.seek(0)
+    reader = PdfReader(upload.stream)
+    if reader.is_encrypted:
+        raise InputError(f"'{filename}' is already encrypted.")
+    if not len(reader.pages):
+        raise InputError(f"'{filename}' contains no pages.")
+
+    stem = Path(secure_filename(filename)).stem or "document"
+    stem = stem[:120]
+    name = f"{stem}_encrypted.pdf"
+
+    with PdfWriter() as writer:
+        for page in reader.pages:
+            writer.add_page(page)
+        writer.encrypt(
+            user_password=document_password,
+            owner_password=master_password,
+            algorithm="AES-256",
+        )
+        writer.write(destination / name)
+
+    return {
+        "name": name,
+        "page_count": len(reader.pages),
+        "uses_document_password": True,
+        "uses_master_password": True,
+    }
+
+
 def sign_pdf(upload: FileStorage, destination: Path, key, cert, other_certs,
              reason: str, location: str, contact: str, pdf_password: str = "") -> dict:
     filename = upload.filename or ""

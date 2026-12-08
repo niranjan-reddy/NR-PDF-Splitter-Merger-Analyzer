@@ -24,6 +24,7 @@ from pdf_tools import (
     analyze_pdf,
     compress_pdf,
     document_to_pdf,
+    encrypt_pdf,
     images_to_pdf as convert_images_to_pdf,
     merge_pdfs,
     parse_ranges,
@@ -51,6 +52,12 @@ def create_app(test_config=None):
     output_root = Path(app.config["OUTPUT_DIR"]).resolve()
     output_root.mkdir(parents=True, exist_ok=True)
 
+    profile_path = Path(app.config.get(
+        "USER_PROFILE_FILE",
+        str(Path(os.environ.get("APPDATA", str(Path.home() / "AppData" / "Roaming"))) / "NR PDF Workshop Profile" / "profile.json"),
+    ))
+    profile_path.parent.mkdir(parents=True, exist_ok=True)
+
     signing_history_path = Path(app.config.get(
         "SIGNING_HISTORY_FILE",
         str(Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData" / "Local"))) / "NR PDF Workshop" / "signing-history.json"),
@@ -65,6 +72,24 @@ def create_app(test_config=None):
         except (FileNotFoundError, json.JSONDecodeError, OSError):
             pass
         return {"reason": [], "location": [], "contact": []}
+
+    def read_user_profile():
+        try:
+            data = json.loads(profile_path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+        except (FileNotFoundError, json.JSONDecodeError, OSError):
+            pass
+        return {
+            "name": "", "email": "", "organization": "", "phone": "",
+            "address": "", "master_password": "",
+        }
+
+    def public_user_profile(profile):
+        return {
+            key: profile.get(key, "")
+            for key in ("name", "email", "organization", "phone", "address")
+        } | {"master_password_configured": bool(profile.get("master_password", ""))}
 
     def remember_signing_value(history, field, value):
         value = (value or "").strip()
@@ -83,6 +108,35 @@ def create_app(test_config=None):
                 except FileNotFoundError:
                     # Another worker may have removed the same expired output.
                     continue
+
+    @app.get("/api/profile")
+    def user_profile():
+        return jsonify(public_user_profile(read_user_profile()))
+
+    @app.post("/api/profile")
+    def save_user_profile():
+        data = request.get_json(silent=True) or {}
+        profile = read_user_profile()
+        for field in ("name", "email", "organization", "phone", "address"):
+            profile[field] = str(data.get(field, profile.get(field, "")))[:500]
+
+        master_password = data.get("master_password")
+        master_password_confirm = data.get("master_password_confirm")
+        if master_password is not None:
+            master_password = str(master_password)
+            if master_password or master_password_confirm:
+                if master_password != str(master_password_confirm or ""):
+                    return jsonify(error="Master Password and confirmation do not match."), 400
+                if len(master_password) < 8:
+                    return jsonify(error="Master Password must contain at least 8 characters."), 400
+                profile["master_password"] = master_password
+
+        try:
+            profile_path.write_text(json.dumps(profile, ensure_ascii=False, indent=2), encoding="utf-8")
+        except OSError:
+            app.logger.exception("Could not save user profile")
+            return jsonify(error="Could not save the permanent local user profile."), 500
+        return jsonify(public_user_profile(profile))
 
     @app.get("/api/signing-history")
     def signing_history():
@@ -275,6 +329,35 @@ def create_app(test_config=None):
             archive=download_info(job, archive_name),
         )
 
+    @app.post("/api/encrypt")
+    def encrypt():
+        cleanup_outputs()
+        uploads = request.files.getlist("files")
+        if not uploads:
+            raise InputError("Upload at least one PDF to encrypt.")
+        document_password = request.form.get("password", "")
+        master_password = read_user_profile().get("master_password", "")
+        if not master_password:
+            raise InputError("Set a Master Password in the gear/User Profile before encrypting PDFs.")
+
+        job = uuid4().hex
+        results = []
+        with tempfile.TemporaryDirectory(prefix="encrypt-") as working:
+            work = Path(working)
+            for upload in uploads:
+                results.append(encrypt_pdf(upload, work, document_password, master_password))
+            archive_name = "Encrypted PDFs.zip"
+            with ZipFile(work / archive_name, "w", ZIP_DEFLATED) as archive:
+                for result in results:
+                    archive.write(work / result["name"], result["name"])
+            shutil.copytree(work, output_root / job)
+            os.utime(output_root / job, None)
+        return jsonify(
+            cleanup_url=url_for("delete_job", job=job),
+            files=[download_info(job, **result) for result in results],
+            archive=download_info(job, archive_name),
+        )
+
     @app.post("/api/sign")
     def sign():
         cleanup_outputs()
@@ -333,7 +416,7 @@ def create_app(test_config=None):
                     request.form.get("reason", ""),
                     request.form.get("location", ""),
                     request.form.get("contact", ""),
-                    request.form.get("pdf_password", ""),
+                    request.form.get("pdf_password", "") or read_user_profile().get("master_password", ""),
                 ))
             archive_name = "Signed PDFs.zip"
             with ZipFile(work / archive_name, "w", ZIP_DEFLATED) as archive:

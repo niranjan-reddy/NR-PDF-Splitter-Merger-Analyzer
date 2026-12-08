@@ -11,7 +11,7 @@
   <main>
     <header>
       <span class="eyebrow">NR's PDF WORKSHOP <span class="app-version">v{{ app_version }}</span></span>
-      <h1>Your pages. Your order.</h1>
+      <div class="title-row"><h1>Your pages. Your order.</h1><button id="open-profile" class="gear-button" type="button" aria-label="Open User Profile" title="User Profile"><span aria-hidden="true">⚙</span></button></div>
       <p>Convert images and documents to PDF, split or merge PDFs, or inspect a document's details.</p>
     </header>
     <aside class="notice">
@@ -19,12 +19,29 @@
       Total upload limit: {{ max_upload_mb }} MB per operation.
       Downloads expire after {{ retention_minutes | round(1) }} minutes.
     </aside>
+    <dialog id="profile-dialog" class="profile-dialog">
+      <form id="profile-form" method="dialog">
+        <div class="profile-heading"><h2>User Profile</h2><button id="close-profile" type="button" class="profile-close" aria-label="Close User Profile">×</button></div>
+        <p>This profile is stored permanently outside application folders and remains available across all installed versions. Master Password is never included in signing history or export data.</p>
+        <label for="profile-name">Name</label><input id="profile-name" name="name" type="text" maxlength="500">
+        <label for="profile-email">Email</label><input id="profile-email" name="email" type="email" maxlength="500">
+        <label for="profile-organization">Organization</label><input id="profile-organization" name="organization" type="text" maxlength="500">
+        <label for="profile-phone">Phone</label><input id="profile-phone" name="phone" type="tel" maxlength="500">
+        <label for="profile-address">Address</label><textarea id="profile-address" name="address" maxlength="500" rows="3"></textarea>
+        <label for="profile-master">Master Password</label><input id="profile-master" name="master_password" type="password" autocomplete="new-password" minlength="8">
+        <small>Minimum 8 characters. Used as the PDF owner password for all encrypt operations and as a recovery password.</small>
+        <label for="profile-master-confirm">Confirm Master Password</label><input id="profile-master-confirm" name="master_password_confirm" type="password" autocomplete="new-password" minlength="8">
+        <p id="profile-status" class="status" role="status" aria-live="polite" hidden></p>
+        <p id="profile-error" class="error" role="alert" hidden></p>
+        <button type="submit">Save Permanent Profile</button>
+      </form>
+    </dialog>
     <nav class="tabs" aria-label="PDF tools" role="tablist">
       <button type="button" role="tab" aria-selected="true" aria-controls="tab-split" id="tab-button-split" data-tab="tab-split">Split PDF</button>
       <button type="button" role="tab" aria-selected="false" aria-controls="tab-merge" id="tab-button-merge" data-tab="tab-merge">Merge PDFs</button>
       <button type="button" role="tab" aria-selected="false" aria-controls="tab-convert" id="tab-button-convert" data-tab="tab-convert">Convert to PDF</button>
       <button type="button" role="tab" aria-selected="false" aria-controls="tab-analysis" id="tab-button-analysis" data-tab="tab-analysis">Analyze / Compress PDFs</button>
-      <button type="button" role="tab" aria-selected="false" aria-controls="tab-sign" id="tab-button-sign" data-tab="tab-sign">Sign PDFs</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="tab-sign" id="tab-button-sign" data-tab="tab-sign">Sign / Encrypt PDFs</button>
     </nav>
 
     <section class="tab-panel" id="tab-split" role="tabpanel" aria-labelledby="tab-button-split">
@@ -97,7 +114,7 @@
     </section>
 
     <section class="tab-panel" id="tab-sign" role="tabpanel" aria-labelledby="tab-button-sign" hidden>
-      <div class="workspace single-column">
+      <div class="workspace">
         <section class="card" aria-labelledby="sign-title"><span class="step">07 / AUTHENTICATE</span><h2 id="sign-title">Sign PDFs</h2>
           <p>Digitally sign one or more PDFs with a CA-issued signing certificate.</p>
           <form id="sign-form"><fieldset>
@@ -118,6 +135,16 @@
             <button type="submit">Sign PDFs</button><button type="button" class="secondary reset">Reset</button>
           </fieldset><p class="status" role="status" aria-live="polite" hidden><span class="spinner" aria-hidden="true"></span><span class="status-text"></span></p><p class="error" role="alert" hidden></p></form>
           <div id="sign-results" class="results" aria-live="polite"></div>
+        </section>
+        <section class="card" aria-labelledby="encrypt-title"><span class="step">08 / PROTECT</span><h2 id="encrypt-title">Encrypt PDFs</h2>
+          <p>Password-protect multiple PDFs for secure sharing.</p>
+          <form id="encrypt-form"><fieldset>
+            <label for="encrypt-files">PDF files to encrypt</label><input id="encrypt-files" name="files" type="file" accept=".pdf,application/pdf" multiple required>
+            <label for="encrypt-password">PDF Password</label><input id="encrypt-password" name="password" type="password" autocomplete="new-password" minlength="6" required>
+            <small>Share this Password with intended readers. The PDF will also remain recoverable with the Master Password from the gear/User Profile.</small>
+            <button type="submit">Encrypt PDFs</button><button type="button" class="secondary reset">Reset</button>
+          </fieldset><p class="status" role="status" aria-live="polite" hidden><span class="spinner" aria-hidden="true"></span><span class="status-text"></span></p><p class="error" role="alert" hidden></p></form>
+          <div id="encrypt-results" class="results" aria-live="polite"></div>
         </section>
       </div>
     </section>

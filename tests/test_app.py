@@ -68,6 +68,7 @@ class AppTests(unittest.TestCase):
             "OUTPUT_DIR": str(self.root),
             "OUTPUT_TTL_SECONDS": 3600,
             "SIGNING_HISTORY_FILE": str(Path(self.directory.name) / "signing-history.json"),
+            "USER_PROFILE_FILE": str(Path(self.directory.name) / "profile.json"),
         })
         self.client = self.app.test_client()
 
@@ -133,6 +134,29 @@ class AppTests(unittest.TestCase):
         self.assertEqual(history["location"][0], "Hyderabad")
         self.assertEqual(history["contact"][0], "test@example.com")
 
+    def test_user_profile_and_pdf_encryption_use_master_password(self):
+        profile = self.client.post("/api/profile", json={
+            "name": "Test User", "email": "test@example.com",
+            "organization": "Test Org", "phone": "123", "address": "Test Address",
+            "master_password": "MasterSecret123", "master_password_confirm": "MasterSecret123",
+        })
+        self.assertEqual(profile.status_code, 200)
+        public = self.client.get("/api/profile").get_json()
+        self.assertTrue(public["master_password_configured"])
+        self.assertNotIn("master_password", public)
+
+        response = self.client.post("/api/encrypt", data={
+            "files": [(pdf_bytes(), "document.pdf")],
+            "password": "ShareSecret123",
+        })
+        self.assertEqual(response.status_code, 200)
+        file = response["files"][0] if isinstance(response, dict) else response.get_json()["files"][0]
+        encrypted = self.download(file["url"])
+        reader = PdfReader(io.BytesIO(encrypted))
+        self.assertTrue(reader.is_encrypted)
+        self.assertNotEqual(reader.decrypt("ShareSecret123"), 0)
+        self.assertNotEqual(reader.decrypt("MasterSecret123"), 0)
+
     def test_sign_requires_certificate_or_pfx(self):
         response = self.client.post("/api/sign", data={
             "files": [(pdf_bytes(), "document.pdf")],
@@ -173,8 +197,8 @@ class AppTests(unittest.TestCase):
         self.assertIn(b"Split a PDF", response.data)
         self.assertIn(b"Images to PDF", response.data)
         self.assertIn(b"Documents to PDF", response.data)
-        self.assertEqual(response.data.count(b'class="secondary reset"'), 7)
-        for label in (b'Split PDF', b'Merge PDFs', b'Convert to PDF', b'Analyze / Compress PDFs', b'Sign PDFs'):
+        self.assertEqual(response.data.count(b'class="secondary reset"'), 8)
+        for label in (b'Split PDF', b'Merge PDFs', b'Convert to PDF', b'Analyze / Compress PDFs', b'Sign / Encrypt PDFs', b'Encrypt PDFs'):
             self.assertIn(label, response.data)
         self.assertIn(b'id="compress-title"', response.data)
         self.assertIn(b'id="sign-title"', response.data)
