@@ -187,7 +187,7 @@ begin
 
   SummaryText := 'HIGHLIGHTED INSTALLATION SUMMARY' + #13#10 +
                  'New version: {#MyAppVersion}' + #13#10 +
-                 'Destination: ' + ExpandConstant('{app}') + #13#10 +
+                 'Destination: ' + WizardDirValue() + #13#10 +
                  'Choice: ' + ChoiceText + #13#10 +
                  'Older versions found: ' + IntToStr(ExistingNames.Count) + #13#10;
   for I := 0 to ExistingNames.Count - 1 do
@@ -206,7 +206,7 @@ begin
   if ExistingText = '' then
     ExistingText := '  No older versions were detected.';
 
-  UpgradeChoicePage := CreateInputOptionPage(0, 'Existing installations detected', 'Choose how this installer should handle older versions.', 'Highlighted older installations:', True, False);
+  UpgradeChoicePage := CreateInputOptionPage(wpSelectTasks, 'Existing installations detected', 'Choose how this installer should handle older versions.', 'Highlighted older installations:', True, False);
   ExistingMemo := TNewMemo.Create(UpgradeChoicePage);
   ExistingMemo.Parent := UpgradeChoicePage.Surface;
   ExistingMemo.Left := ScaleX(12); ExistingMemo.Top := ScaleY(64);
@@ -220,7 +220,7 @@ begin
 
   UpgradeChoicePage.Add('A - Remove older versions and install the new version.');
   UpgradeChoicePage.Add('B - Ignore older versions and install the new version.');
-  UpdateUpgradeSummary;
+  UpgradeChoicePage.Values[0] := True;
 end;
 
 procedure InitializeWizard;
