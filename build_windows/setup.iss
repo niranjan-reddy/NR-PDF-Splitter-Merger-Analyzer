@@ -1,6 +1,6 @@
 #define MyAppName "NR PDF Workshop"
 #ifndef MyAppVersion
-#define MyAppVersion "2.1.1"
+#define MyAppVersion "2.1.2"
 #endif
 #define MyAppPublisher "NR"
 #define MyAppExeName "NR PDF Workshop.exe"
@@ -61,13 +61,8 @@ var
   SamePaths: TStringList;
 
 function RemoveUserDataRequested(): Boolean;
-var
-  I: Integer;
 begin
   Result := False;
-  for I := 1 to ParamCount do
-    if CompareText(ParamStr(I), '/REMOVEUSERDATA=1') = 0 then
-      Result := True;
 end;
 
 function NextVersionPart(var S: String): Integer;
@@ -352,7 +347,7 @@ end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
-  if (CurUninstallStep = usPostUninstall) and RemoveUserDataRequested() then
-    DelTree(ExpandConstant('{localappdata}\NR PDF Workshop'), True, True, True);
+  // Intentionally no-op: profile, master-password, signing-history, cache,
+  // and generated local data must survive every uninstall and repair.
 end;
 

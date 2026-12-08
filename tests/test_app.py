@@ -191,6 +191,15 @@ class AppTests(unittest.TestCase):
         self.assertTrue(payload["files"][0]["name"].endswith("_signed.pdf"))
         self.assertGreater(len(downloaded), len(pdf_bytes().getvalue()))
 
+    def test_uninstallers_never_delete_local_profile_or_cache(self):
+        project = Path(__file__).resolve().parents[1]
+        setup_script = (project / "build_windows" / "setup.iss").read_text(encoding="utf-8")
+        uninstaller_source = (project / "build_windows" / "uninstaller.py").read_text(encoding="utf-8")
+        self.assertNotIn("DelTree", setup_script)
+        self.assertNotIn("REMOVEUSERDATA=1", setup_script)
+        self.assertNotIn("REMOVEUSERDATA=1", uninstaller_source)
+        self.assertIn("REMOVEUSERDATA=0", uninstaller_source)
+
     def test_home_and_assets(self):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
@@ -203,9 +212,9 @@ class AppTests(unittest.TestCase):
         self.assertIn(b'id="compress-title"', response.data)
         self.assertIn(b'id="sign-title"', response.data)
         self.assertIn(b'app-version', response.data)
-        self.assertIn(b'v2.1.1', response.data)
+        self.assertIn(b'v2.1.2', response.data)
         version = self.client.get("/api/version")
-        self.assertEqual(version.get_json()["version"], "2.1.1")
+        self.assertEqual(version.get_json()["version"], "2.1.2")
         self.assertGreater(response.data.index(b'id="analyze-title"'),
                            response.data.index(b'id="merge-title"'))
         self.assertIn("script-src 'self'", response.headers["Content-Security-Policy"])

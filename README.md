@@ -148,7 +148,7 @@ A complete Windows installer is available for 64-bit Windows 10 and 11. The
 installer bundles the Python runtime, application dependencies, templates, and
 Waitress server; **Python does not need to be installed separately**.
 
-1. Run `dist/installer/NR-PDF-Workshop-Setup-2.1.1.exe`.
+1. Run `dist/installer/NR-PDF-Workshop-Setup-2.1.2.exe`.
 2. On the Welcome and license pages, review the application details.
 3. Choose the installation location. The wizard supports per-user or elevated
    installation when Windows administrator access is available.
@@ -190,14 +190,14 @@ organization. Use your own legal review before distributing to third parties.
 To uninstall, use **Start > NR PDF Workshop > Uninstall NR PDF Workshop**. The
 warning tool offers:
 
-- **Yes:** uninstall the application and remove `%LOCALAPPDATA%\NR PDF Workshop`, including generated PDFs and signing history.
-- **No:** uninstall the application while preserving local signing history and generated PDFs.
-- **Cancel:** stop without changes.
+- **Yes:** uninstall the application only. It does not remove profile, master-password, signing-history, cache, or generated data.
+- **No:** cancel uninstall and keep the application, profile, and local data.
 
-Windows Settings or Programs and Features will still run the standard Inno Setup
-wizard, but will preserve local application data unless the dedicated uninstall
-tool is used with **Yes**. The standard uninstaller removes program files,
-Start Menu/Desktop/Quick Launch shortcuts, and application registration.
+Windows Settings or Programs and Features runs the standard Inno Setup uninstaller
+with the same preservation policy. Neither the standard uninstaller nor the
+custom uninstall tool removes `%APPDATA%\NR PDF Workshop Profile`,
+`%LOCALAPPDATA%\NR PDF Workshop`, generated downloads, signing history, or cache.
+Only the application files and shortcuts are removed.
 
 Microsoft Office document conversion still requires 64-bit or 32-bit Microsoft
 Office desktop applications installed and activated for the signed-in Windows
@@ -207,7 +207,7 @@ Office.
 ### Release versioning
 
 The root `VERSION` file is the single source of the application and installer
-version. The current release is `2.1.1`:
+version. The current release is `2.1.2`:
 
 - **Major** increment: breaking changes or a new incompatible application release.
 - **Minor** increment: backward-compatible features, such as tabs, compression, signing, or uninstall enhancements.
@@ -216,7 +216,7 @@ version. The current release is `2.1.1`:
 Bump the version before building:
 
 ```powershell
-python bump_version.py minor   # 2.1.1 -> 2.2.0
+python bump_version.py minor   # 2.1.2 -> 2.2.0
 python bump_version.py patch   # 1.2.0 -> 1.2.1
 python bump_version.py major   # 1.2.1 -> 2.0.0
 ```
@@ -241,7 +241,7 @@ python -m pip install -r requirements.txt pyinstaller
 Build output is written to:
 
 - `dist/NR PDF Workshop/` - standalone on-disk application bundle
-- `dist/installer/NR-PDF-Workshop-Setup-2.1.1.exe` - installable wizard
+- `dist/installer/NR-PDF-Workshop-Setup-2.1.2.exe` - installable wizard
 
 If Inno Setup is installed in another location, set `ISCC` to the full path of
 `ISCC.exe` before running the build script. The installer is generated from
