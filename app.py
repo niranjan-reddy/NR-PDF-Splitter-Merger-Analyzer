@@ -1,5 +1,6 @@
 """Flask application and temporary download lifecycle."""
 
+import json
 import os
 import re
 import shutil
@@ -15,15 +16,19 @@ from flask import Flask, jsonify, render_template, request, send_from_directory,
 from pypdf.errors import PdfReadError
 from werkzeug.exceptions import HTTPException
 
+from version import __version__
+
 from pdf_tools import (
     InputError,
     OfficeUnavailable,
     analyze_pdf,
+    compress_pdf,
     document_to_pdf,
     images_to_pdf as convert_images_to_pdf,
     merge_pdfs,
     parse_ranges,
     read_pdf,
+    sign_pdf,
     split_pdf,
 )
 
@@ -46,6 +51,28 @@ def create_app(test_config=None):
     output_root = Path(app.config["OUTPUT_DIR"]).resolve()
     output_root.mkdir(parents=True, exist_ok=True)
 
+    signing_history_path = Path(app.config.get(
+        "SIGNING_HISTORY_FILE",
+        str(Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData" / "Local"))) / "NR PDF Workshop" / "signing-history.json"),
+    ))
+    signing_history_path.parent.mkdir(parents=True, exist_ok=True)
+
+    def read_signing_history():
+        try:
+            data = json.loads(signing_history_path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+        except (FileNotFoundError, json.JSONDecodeError, OSError):
+            pass
+        return {"reason": [], "location": [], "contact": []}
+
+    def remember_signing_value(history, field, value):
+        value = (value or "").strip()
+        if not value:
+            return
+        values = [item for item in history[field] if item != value]
+        history[field] = [value] + values[:24]
+
     def cleanup_outputs():
         cutoff = time.time() - app.config["OUTPUT_TTL_SECONDS"]
         for directory in output_root.iterdir():
@@ -56,6 +83,29 @@ def create_app(test_config=None):
                 except FileNotFoundError:
                     # Another worker may have removed the same expired output.
                     continue
+
+    @app.get("/api/signing-history")
+    def signing_history():
+        return jsonify(read_signing_history())
+
+    @app.post("/api/signing-history")
+    def save_signing_history():
+        data = request.get_json(silent=True) or {}
+        history = read_signing_history()
+        for field in ("reason", "location", "contact"):
+            if field not in history:
+                history[field] = []
+            remember_signing_value(history, field, data.get(field, ""))
+        try:
+            signing_history_path.write_text(json.dumps(history, ensure_ascii=False, indent=2), encoding="utf-8")
+        except OSError as error:
+            app.logger.exception("Could not save signing history")
+            return jsonify(error="Could not save signing field history on this computer."), 500
+        return jsonify(history)
+
+    @app.get("/api/version")
+    def application_version():
+        return jsonify(version=__version__)
 
     @app.cli.command("cleanup-outputs")
     def cleanup_command():
@@ -69,6 +119,7 @@ def create_app(test_config=None):
             "index.html",
             max_upload_mb=app.config["MAX_CONTENT_LENGTH"] // (1024 * 1024),
             retention_minutes=app.config["OUTPUT_TTL_SECONDS"] / 60,
+            app_version=__version__,
         )
 
     def download_info(job, name, **metadata):
@@ -199,6 +250,114 @@ def create_app(test_config=None):
                 error="Could not clean up the previous job. Finish any active downloads and try Reset again."
             ), 409
         return "", 204
+
+    @app.post("/api/compress")
+    def compress():
+        cleanup_outputs()
+        uploads = request.files.getlist("files")
+        if not uploads:
+            raise InputError("Upload at least one PDF to compress.")
+        job = uuid4().hex
+        results = []
+        with tempfile.TemporaryDirectory(prefix="compress-") as working:
+            work = Path(working)
+            for upload in uploads:
+                results.append(compress_pdf(upload, work))
+            archive_name = "Compressed PDFs.zip"
+            with ZipFile(work / archive_name, "w", ZIP_DEFLATED) as archive:
+                for result in results:
+                    archive.write(work / result["name"], result["name"])
+            shutil.copytree(work, output_root / job)
+            os.utime(output_root / job, None)
+        return jsonify(
+            cleanup_url=url_for("delete_job", job=job),
+            files=[download_info(job, **result) for result in results],
+            archive=download_info(job, archive_name),
+        )
+
+    @app.post("/api/sign")
+    def sign():
+        cleanup_outputs()
+        uploads = request.files.getlist("files")
+        if not uploads:
+            raise InputError("Upload at least one PDF to sign.")
+
+        cert_password = request.form.get("certificate_password", "")
+        p12 = request.files.get("p12_certificate")
+        cert_file = request.files.get("certificate")
+        key_file = request.files.get("private_key")
+
+        try:
+            from cryptography.hazmat.primitives.serialization import pkcs12, load_pem_private_key
+            from cryptography.x509 import load_pem_x509_certificate
+        except ImportError as error:
+            raise OfficeUnavailable("Digital signing dependencies are not available in this installation.") from error
+
+        key = cert = None
+        other_certs = []
+        if p12 and p12.filename:
+            p12.stream.seek(0)
+            try:
+                key, cert, other_certs = pkcs12.load_key_and_certificates(
+                    p12.read(), cert_password.encode("utf-8") if cert_password else None
+                )
+            except (ValueError, TypeError) as error:
+                raise InputError("The PFX/PKCS#12 certificate or password is invalid.") from error
+            if key is None or cert is None:
+                raise InputError("The PKCS#12/PFX file does not contain a private key and certificate.")
+        else:
+            if not cert_file or not cert_file.filename or not key_file or not key_file.filename:
+                raise InputError("Upload a PKCS#12/PFX file or both a PEM certificate and PEM private key.")
+            cert_file.stream.seek(0)
+            key_file.stream.seek(0)
+            try:
+                cert = load_pem_x509_certificate(cert_file.read())
+                key = load_pem_private_key(
+                    key_file.read(),
+                    password=cert_password.encode("utf-8") if cert_password else None,
+                )
+            except (ValueError, TypeError) as error:
+                raise InputError("The PEM certificate, private key, or certificate password is invalid.") from error
+
+        job = uuid4().hex
+        results = []
+        with tempfile.TemporaryDirectory(prefix="sign-") as working:
+            work = Path(working)
+            for upload in uploads:
+                results.append(sign_pdf(
+                    upload,
+                    work,
+                    key,
+                    cert,
+                    other_certs or [],
+                    request.form.get("reason", ""),
+                    request.form.get("location", ""),
+                    request.form.get("contact", ""),
+                    request.form.get("pdf_password", ""),
+                ))
+            archive_name = "Signed PDFs.zip"
+            with ZipFile(work / archive_name, "w", ZIP_DEFLATED) as archive:
+                for result in results:
+                    archive.write(work / result["name"], result["name"])
+            shutil.copytree(work, output_root / job)
+            os.utime(output_root / job, None)
+        history = read_signing_history()
+        signing_values = {
+            "reason": request.form.get("reason", ""),
+            "location": request.form.get("location", ""),
+            "contact": request.form.get("contact", ""),
+        }
+        for field, value in signing_values.items():
+            remember_signing_value(history, field, value)
+        try:
+            signing_history_path.write_text(json.dumps(history, ensure_ascii=False, indent=2), encoding="utf-8")
+        except OSError:
+            app.logger.exception("Could not save signing history")
+        return jsonify(
+            cleanup_url=url_for("delete_job", job=job),
+            files=[download_info(job, **result) for result in results],
+            archive=download_info(job, archive_name),
+        )
 
     @app.get("/downloads/<job>/<filename>")
     def download(job, filename):

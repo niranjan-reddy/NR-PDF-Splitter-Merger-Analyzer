@@ -1,15 +1,18 @@
 """PDF operations independent of the web layer."""
 
+import io
 import logging
 import os
 import re
 import shutil
 import tempfile
 import warnings
+from datetime import datetime, timezone
 from pathlib import Path
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pypdf import PdfReader, PdfWriter
+from pypdf.errors import PdfReadError
 from werkzeug.datastructures import FileStorage
 from werkzeug.utils import secure_filename
 
@@ -329,3 +332,107 @@ def merge_pdfs(readers: list[PdfReader], destination: Path) -> int:
                 page_count += 1
         writer.write(destination)
     return page_count
+
+
+def compress_pdf(upload: FileStorage, destination: Path) -> dict:
+    filename = upload.filename or ""
+    if not filename:
+        raise InputError("Choose a PDF for every compression upload.")
+    if not filename.lower().endswith(".pdf"):
+        raise InputError(f"'{filename}' must have a .pdf extension.")
+
+    upload.stream.seek(0)
+    original_bytes = upload.stream.read()
+    upload.stream.seek(0)
+    reader = PdfReader(upload.stream)
+    if reader.is_encrypted:
+        raise InputError(f"'{filename}' is encrypted. Upload an unencrypted copy.")
+    if not len(reader.pages):
+        raise InputError(f"'{filename}' contains no pages.")
+
+    stem = Path(secure_filename(filename)).stem or "document"
+    stem = stem[:120]
+    name = f"{stem}_compressed.pdf"
+
+    with PdfWriter() as writer:
+        writer.append(reader)
+        for page in writer.pages:
+            page.compress_content_streams(level=9)
+        writer.write(destination / name)
+
+    output_path = destination / name
+    if output_path.stat().st_size >= len(original_bytes):
+        output_path.write_bytes(original_bytes)
+    compressed_bytes = output_path.stat().st_size
+    original_size = len(original_bytes)
+    saved = max(original_size - compressed_bytes, 0)
+    return {
+        "name": name,
+        "page_count": len(reader.pages),
+        "original_size": original_size,
+        "compressed_size": compressed_bytes,
+        "saved_bytes": saved,
+        "saved_percent": round(saved * 100 / original_size, 1) if original_size else 0,
+    }
+
+
+def sign_pdf(upload: FileStorage, destination: Path, key, cert, other_certs,
+             reason: str, location: str, contact: str, pdf_password: str = "") -> dict:
+    filename = upload.filename or ""
+    if not filename:
+        raise InputError("Choose a PDF for every signing upload.")
+    if not filename.lower().endswith(".pdf"):
+        raise InputError(f"'{filename}' must have a .pdf extension.")
+
+    try:
+        upload.stream.seek(0)
+        pdf_bytes = upload.stream.read()
+        reader = PdfReader(upload.stream if False else io.BytesIO(pdf_bytes))
+        if reader.is_encrypted and not pdf_password:
+            raise InputError(f"'{filename}' is encrypted. Enter its PDF password.")
+        if reader.is_encrypted:
+            if not reader.decrypt(pdf_password):
+                raise InputError(f"The PDF password for '{filename}' is incorrect.")
+    except PdfReadError as error:
+        raise InputError(f"'{filename}' is damaged or not a readable PDF.") from error
+
+    if not len(reader.pages):
+        raise InputError(f"'{filename}' contains no pages.")
+
+    try:
+        from endesive.pdf import cms
+    except ImportError as error:
+        raise OfficeUnavailable("Digital signing support is not available in this installation.") from error
+
+    stem = Path(secure_filename(filename)).stem or "document"
+    stem = stem[:120]
+    name = f"{stem}_signed.pdf"
+
+    udct = {
+        "aligned": 16384,
+        "sigflags": 3,
+        "sigpage": 0,
+        "sigfield": f"Signature_{secure_filename(stem)}",
+        "auto_sigfield": True,
+        "reason": reason or "Document approval",
+        "location": location or "",
+        "contact": contact or "",
+        "signingdate": datetime.now(timezone.utc).strftime("D:%Y%m%d%H%M%S+00'00'"),
+    }
+    if pdf_password:
+        udct["password"] = pdf_password
+
+    try:
+        signed_bytes = cms.sign(
+            pdf_bytes,
+            udct,
+            key,
+            cert,
+            other_certs,
+            "sha256",
+        )
+    except Exception as error:
+        raise InputError(f"Could not sign '{filename}': {error}. Verify the certificate, key, and PDF password.") from error
+
+    (destination / name).write_bytes(signed_bytes)
+    return {"name": name, "page_count": len(reader.pages)}

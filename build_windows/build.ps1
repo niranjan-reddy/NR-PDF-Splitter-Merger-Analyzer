@@ -1,9 +1,14 @@
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
 
-Write-Host 'Building NR PDF Workshop...' 
+$version = (Get-Content -Raw 'VERSION').Trim()
+if ($version -notmatch '^\d+\.\d+\.\d+$') {
+    throw "Invalid semantic version in VERSION: $version"
+}
+Write-Host "Building NR PDF Workshop $version..."
 python -m pip install -r requirements.txt pyinstaller
 python -m PyInstaller --noconfirm --clean build_windows\app.spec
+python -m PyInstaller --noconfirm --clean --onefile --windowed --icon build_windows\app-icon.ico --name 'Uninstall NR PDF Workshop' build_windows\uninstaller.py
 
 if (-not (Test-Path 'dist\NR PDF Workshop')) {
     throw 'PyInstaller did not create dist\NR PDF Workshop.'
@@ -23,6 +28,6 @@ if (-not $iscc) {
 }
 
 New-Item -ItemType Directory -Force dist\installer | Out-Null
-& $iscc 'build_windows\setup.iss'
+& $iscc "/DMyAppVersion=$version" 'build_windows\setup.iss'
 
 Get-ChildItem dist\installer\*.exe | Select-Object Name, Length, FullName

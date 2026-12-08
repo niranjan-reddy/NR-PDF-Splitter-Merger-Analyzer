@@ -1,6 +1,6 @@
 # NR's PDF Workshop
 
-A Python web application for converting images and documents to PDF, splitting,
+A Python web application for converting, splitting, merging, compressing, digitally signing,
 merging, and analyzing PDF documents.
 The responsive browser interface supports uploads, processing indicators, readable validation
 errors, and direct downloads. No Node.js, database, external PDF API, or frontend
@@ -67,13 +67,60 @@ build step is required.
 - Internet access to install dependencies initially. The app itself does not
   need internet access.
 
+## Tabs and workflows
+
+The top navigation separates the workshop into five tools:
+
+- **Split PDF:** extract one or more page ranges into separate PDFs.
+- **Merge PDFs:** combine two or more PDFs in a user-selected order.
+- **Convert to PDF:** convert supported images or Office documents.
+- **Analyze / Compress PDFs:** inspect metadata/page geometry and compress PDF batches.
+- **Sign PDFs:** digitally sign one or more PDFs with a CA-issued certificate.
+
+### Compress PDFs
+
+Upload one or more unencrypted PDFs. The compressor rewrites PDF content streams
+at compression level 9 and removes avoidable structural redundancy. It does not
+resize pages or re-encode embedded images, so image pixels and visual quality are
+preserved. If the rewritten file would be larger, the original file is retained.
+Generated downloads include original size, compressed size, bytes saved, percent
+saved, and page count.
+
+### Signing field history
+
+The Sign PDFs form remembers the latest signing reason, location, and signer
+contact in an offline JSON file under `%LOCALAPPDATA%\NR PDF Workshop\signing-history.json`.
+When a field receives focus, the browser datalist offers earlier entries. The
+history is filled with the most recently used value first.
+
+Certificate passwords, PDF passwords, private keys, certificates, and uploaded
+PDF files are never written to the signing history. Selective local output
+cleanup removes generated downloads according to the normal expiry policy.
+
+### Sign PDFs
+
+Upload one or more PDFs and provide a signing certificate using either:
+
+- **PKCS#12/PFX:** a combined `.p12` or `.pfx` file containing the private key
+  and certificate; or
+- **PEM:** a `.pem/.crt/.cer` certificate plus a `.pem/.key` private key.
+
+Enter the certificate password if it is encrypted. The signer supports a signing
+reason, location, signer contact, and an optional password for encrypted source
+PDFs. The result is a visibly and cryptographically signed PDF. Certificate trust
+and validity depend on the certificate chain and the recipient's trust store.
+
+Keep private keys protected and do not upload them to a public or shared server.
+Signing does not validate a PDF's trust chain itself; verification occurs in
+Adobe Acrobat or another standards-compliant PDF reader.
+
 ## Install the Windows desktop application
 
 A complete Windows installer is available for 64-bit Windows 10 and 11. The
 installer bundles the Python runtime, application dependencies, templates, and
 Waitress server; **Python does not need to be installed separately**.
 
-1. Run `dist/installer/NR-PDF-Workshop-Setup-1.0.0.exe`.
+1. Run `dist/installer/NR-PDF-Workshop-Setup-1.1.0.exe`.
 2. On the Welcome and license pages, review the application details.
 3. Choose the installation location. The wizard supports per-user or elevated
    installation when Windows administrator access is available.
@@ -99,10 +146,48 @@ default. Uninstalling removes the application and shortcuts but does not
 automatically delete generated output in `%LOCALAPPDATA%`. Remove that folder
 manually if you also want to clear previous results.
 
+Before installation, the wizard displays and requires acceptance of the End User
+License Agreement. The agreement includes as-is and no-warranty terms, liability
+limits, use responsibility, and indemnity protections for the Developer and
+organization. Use your own legal review before distributing to third parties.
+
+To uninstall, use **Start > NR PDF Workshop > Uninstall NR PDF Workshop**. The
+warning tool offers:
+
+- **Yes:** uninstall the application and remove `%LOCALAPPDATA%\NR PDF Workshop`, including generated PDFs and signing history.
+- **No:** uninstall the application while preserving local signing history and generated PDFs.
+- **Cancel:** stop without changes.
+
+Windows Settings or Programs and Features will still run the standard Inno Setup
+wizard, but will preserve local application data unless the dedicated uninstall
+tool is used with **Yes**. The standard uninstaller removes program files,
+Start Menu/Desktop/Quick Launch shortcuts, and application registration.
+
 Microsoft Office document conversion still requires 64-bit or 32-bit Microsoft
 Office desktop applications installed and activated for the signed-in Windows
 user. Image conversion, PDF analysis, split, and merge continue to work without
 Office.
+
+### Release versioning
+
+The root `VERSION` file is the single source of the application and installer
+version. The initial enhanced release is `1.1.0`:
+
+- **Major** increment: breaking changes or a new incompatible application release.
+- **Minor** increment: backward-compatible features, such as tabs, compression, signing, or uninstall enhancements.
+- **Patch** increment: fixes or release-only changes with no new feature scope.
+
+Bump the version before building:
+
+```powershell
+python bump_version.py minor   # 1.1.0 -> 1.2.0
+python bump_version.py patch   # 1.2.0 -> 1.2.1
+python bump_version.py major   # 1.2.1 -> 2.0.0
+```
+
+The build script validates the `MAJOR.MINOR.PATCH` format and passes it to
+Inno Setup, the installer filename, and application metadata. `/api/version`
+returns the same value shown in the application header.
 
 ### Build the Windows installer
 
@@ -120,7 +205,7 @@ python -m pip install -r requirements.txt pyinstaller
 Build output is written to:
 
 - `dist/NR PDF Workshop/` - standalone on-disk application bundle
-- `dist/installer/NR-PDF-Workshop-Setup-1.0.0.exe` - installable wizard
+- `dist/installer/NR-PDF-Workshop-Setup-1.1.0.exe` - installable wizard
 
 If Inno Setup is installed in another location, set `ISCC` to the full path of
 `ISCC.exe` before running the build script. The installer is generated from
@@ -332,6 +417,8 @@ Microsoft Office automation.
 - **pywin32:** Windows COM integration for Office document conversion.
 - **Microsoft Office:** installed desktop application required for document-to-PDF.
 - **Waitress:** a Windows-compatible WSGI server for non-development use.
+- **cryptography:** loads PFX/PKCS#12 and PEM certificate/private-key material.
+- **Endesive:** creates standards-compatible CMS digital PDF signatures.
 
 Compatible dependency ranges are declared in `requirements.txt`; they are not
 an exact reproducibility lockfile. For a managed deployment, resolve and pin

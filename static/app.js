@@ -86,6 +86,38 @@ function showResults(container, data, operation) {
     }
     return;
   }
+  if (operation === "compress" || operation === "sign") {
+    const title = document.createElement("h3");
+    title.textContent = operation === "compress" ? "Your compressed PDFs are ready" : "Your signed PDFs are ready";
+    container.append(title);
+    container.append(downloadLink(data.archive, `Download all ${operation === "compress" ? "compressed" : "signed"} PDFs as ZIP`));
+    for (const file of data.files) {
+      const item = document.createElement("div");
+      item.className = "result-item";
+      item.append(downloadLink(file));
+      if (operation === "compress") {
+        const detail = document.createElement("dl");
+        detail.className = "compression-detail";
+        for (const [label, value] of [
+          ["Original", `${file.original_size.toLocaleString()} bytes (${(file.original_size / 1048576).toFixed(2)} MiB)`],
+          ["Compressed", `${file.compressed_size.toLocaleString()} bytes (${(file.compressed_size / 1048576).toFixed(2)} MiB)`],
+          ["Saved", `${file.saved_bytes.toLocaleString()} bytes (${file.saved_percent}% )`],
+          ["Pages", file.page_count],
+        ]) {
+          const term = document.createElement("dt"); term.textContent = label;
+          const valueNode = document.createElement("dd"); valueNode.textContent = value;
+          detail.append(term, valueNode);
+        }
+        item.append(detail);
+      } else {
+        const detail = document.createElement("small");
+        detail.textContent = `${file.page_count} page${file.page_count === 1 ? "" : "s"}`;
+        item.append(detail);
+      }
+      container.append(item);
+    }
+    return;
+  }
   const title = document.createElement("h3");
   title.textContent = operation === "split" ? "Your split files are ready"
     : operation === "merge" ? "Your merged PDF is ready"
@@ -200,6 +232,8 @@ const operationMessages = {
   analyze: "Uploading and analyzing PDFs. Please keep this page open...",
   "images-to-pdf": "Uploading images and creating a PDF. Please keep this page open...",
   "document-to-pdf": "Uploading and converting the document. Please keep this page open...",
+  compress: "Uploading and compressing PDFs. Please keep this page open...",
+  sign: "Uploading PDFs and applying digital signatures. Please keep this page open...",
 };
 
 for (const operation of Object.keys(operationMessages)) {
@@ -281,5 +315,57 @@ for (const operation of Object.keys(operationMessages)) {
     } finally {
       setBusy(false);
     }
+  });
+}
+
+const tabButtons = document.querySelectorAll('[role="tab"]');
+const tabPanels = document.querySelectorAll('[role="tabpanel"]');
+
+function activateTab(button) {
+  for (const tab of tabButtons) {
+    tab.setAttribute("aria-selected", String(tab === button));
+  }
+  for (const panel of tabPanels) {
+    panel.hidden = panel.id !== button.dataset.tab;
+  }
+  button.focus();
+}
+
+async function loadSigningHistory() {
+  try {
+    const response = await fetch("/api/signing-history");
+    if (!response.ok) return;
+    const history = await response.json();
+    for (const field of ["reason", "location", "contact"]) {
+      const input = document.querySelector(`#sign-${field === "reason" ? "reason" : field}`);
+      const datalist = document.querySelector(`#sign-${field}-history`);
+      if (!datalist) continue;
+      datalist.replaceChildren();
+      for (const value of history[field] || []) {
+        const option = document.createElement("option");
+        option.value = value;
+        datalist.append(option);
+      }
+      if (history[field] && history[field].length) input.value = history[field][0];
+    }
+  } catch (_failure) {
+    // Field history is optional; the signing form remains usable offline.
+  }
+}
+loadSigningHistory();
+
+for (const button of tabButtons) {
+  button.addEventListener("click", () => activateTab(button));
+  button.addEventListener("keydown", (event) => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const buttons = Array.from(tabButtons);
+    const index = buttons.indexOf(button);
+    let next = index;
+    if (event.key === "ArrowLeft") next = (index - 1 + buttons.length) % buttons.length;
+    if (event.key === "ArrowRight") next = (index + 1) % buttons.length;
+    if (event.key === "Home") next = 0;
+    if (event.key === "End") next = buttons.length - 1;
+    activateTab(buttons[next]);
   });
 }

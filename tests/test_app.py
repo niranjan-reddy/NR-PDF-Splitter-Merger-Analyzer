@@ -14,6 +14,13 @@ from pypdf import PdfReader, PdfWriter
 from pypdf.generic import DecodedStreamObject, FloatObject, NameObject
 from werkzeug.datastructures import MultiDict
 
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.serialization import pkcs12
+from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.x509.oid import NameOID
+from datetime import datetime, timedelta, timezone
+
 from app import create_app
 from pdf_tools import InputError, parse_ranges
 
@@ -60,6 +67,7 @@ class AppTests(unittest.TestCase):
             "TESTING": True,
             "OUTPUT_DIR": str(self.root),
             "OUTPUT_TTL_SECONDS": 3600,
+            "SIGNING_HISTORY_FILE": str(Path(self.directory.name) / "signing-history.json"),
         })
         self.client = self.app.test_client()
 
@@ -78,13 +86,89 @@ class AppTests(unittest.TestCase):
             "file": (pdf_bytes(), "report.pdf"), "ranges": ranges,
         })
 
+    def test_compress_pdfs_returns_metadata_and_downloads(self):
+        response = self.client.post("/api/compress", data={
+            "files": [(pdf_bytes(), "document.pdf")],
+        })
+        self.assertEqual(response.status_code, 200)
+        payload = response.get_json()
+        self.assertEqual(len(payload["files"]), 1)
+        file = payload["files"][0]
+        self.assertTrue(file["name"].endswith("_compressed.pdf"))
+        self.assertEqual(file["page_count"], 4)
+        self.assertGreaterEqual(file["original_size"], file["compressed_size"])
+        self.assertGreaterEqual(file["saved_percent"], 0)
+        downloaded = self.download(file["url"])
+        self.assertEqual(widths(downloaded), [101, 102, 103, 104])
+
+    def test_compress_requires_pdf_upload(self):
+        response = self.client.post("/api/compress", data={})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("at least one PDF", response.get_json()["error"])
+
+    def test_signing_history_remembers_only_text_fields(self):
+        first = self.client.post("/api/signing-history", json={
+            "reason": "Approval", "location": "Hyderabad", "contact": "test@example.com",
+        })
+        self.assertEqual(first.status_code, 200)
+        second = self.client.post("/api/signing-history", json={
+            "reason": "Review", "location": "Hyderabad", "contact": "test@example.com",
+        })
+        self.assertEqual(second.status_code, 200)
+        history = self.client.get("/api/signing-history").get_json()
+        self.assertEqual(history["reason"], ["Review", "Approval"])
+        self.assertEqual(history["location"][0], "Hyderabad")
+        self.assertEqual(history["contact"][0], "test@example.com")
+
+    def test_sign_requires_certificate_or_pfx(self):
+        response = self.client.post("/api/sign", data={
+            "files": [(pdf_bytes(), "document.pdf")],
+            "reason": "Approval",
+        })
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("PKCS#12/PFX", response.get_json()["error"])
+
+    def test_sign_with_pkcs12_returns_signed_pdf(self):
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Test Signer")])
+        cert = (x509.CertificateBuilder().subject_name(subject).issuer_name(subject)
+                .public_key(key.public_key()).serial_number(x509.random_serial_number())
+                .not_valid_before(datetime.now(timezone.utc) - timedelta(days=1))
+                .not_valid_after(datetime.now(timezone.utc) + timedelta(days=30))
+                .sign(key, hashes.SHA256()))
+        p12 = pkcs12.serialize_key_and_certificates(
+            b"Test Signer", key, cert, None, serialization.BestAvailableEncryption(b"secret")
+        )
+        response = self.client.post("/api/sign", data={
+            "files": [(pdf_bytes(), "document.pdf")],
+            "p12_certificate": (io.BytesIO(p12), "signer.p12"),
+            "certificate_password": "secret",
+            "reason": "Test approval",
+            "location": "Test location",
+            "contact": "signer@example.test",
+        })
+        if response.status_code != 200:
+            self.fail(response.get_json())
+        payload = response.get_json()
+        downloaded = self.download(payload["files"][0]["url"])
+        self.assertTrue(payload["files"][0]["name"].endswith("_signed.pdf"))
+        self.assertGreater(len(downloaded), len(pdf_bytes().getvalue()))
+
     def test_home_and_assets(self):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"Split a PDF", response.data)
         self.assertIn(b"Images to PDF", response.data)
         self.assertIn(b"Documents to PDF", response.data)
-        self.assertEqual(response.data.count(b'class="secondary reset"'), 5)
+        self.assertEqual(response.data.count(b'class="secondary reset"'), 7)
+        for label in (b'Split PDF', b'Merge PDFs', b'Convert to PDF', b'Analyze / Compress PDFs', b'Sign PDFs'):
+            self.assertIn(label, response.data)
+        self.assertIn(b'id="compress-title"', response.data)
+        self.assertIn(b'id="sign-title"', response.data)
+        self.assertIn(b'app-version', response.data)
+        self.assertIn(b'v1.1.0', response.data)
+        version = self.client.get("/api/version")
+        self.assertEqual(version.get_json()["version"], "1.1.0")
         self.assertGreater(response.data.index(b'id="analyze-title"'),
                            response.data.index(b'id="merge-title"'))
         self.assertIn("script-src 'self'", response.headers["Content-Security-Policy"])

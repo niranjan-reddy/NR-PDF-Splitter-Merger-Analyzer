@@ -60,6 +60,18 @@ footer { font-size: .82rem; margin-top: 30px; }
   main { padding: 28px 16px; }
   .card { padding: 22px; }
 }
+.app-version { margin-left: 8px; letter-spacing: normal; color: #526577; }
+.tabs { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 24px; padding: 6px; border: 1px solid #dce4eb; border-radius: 14px; background: white; }
+.tabs button { flex: 0 0 auto; background: transparent; color: #526577; border: 0; }
+.tabs button[aria-selected="true"] { background: #17695d; color: white; }
+.tab-panel { min-width: 0; }
+.single-column { grid-template-columns: minmax(0, 760px); }
+.compression-detail { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; margin-top: 14px; }
+.compression-detail dt { font-weight: 650; }
+.compression-detail dd { margin: 0; }
+@media (max-width: 800px) {
+  .compression-detail { grid-template-columns: 1fr; }
+}
 @media (prefers-reduced-motion: reduce) {
   .spinner { animation: none; }
 }

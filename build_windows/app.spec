@@ -14,8 +14,9 @@ a = Analysis(
     datas=[
         (str(project / 'templates'), 'templates'),
         (str(project / 'static'), 'static'),
+        (str(project / 'VERSION'), '.'),
     ],
-    hiddenimports=['pythoncom', 'pywintypes', 'win32com.client'],
+    hiddenimports=['pythoncom', 'pywintypes', 'win32com.client', 'endesive.pdf.cms', 'cryptography.hazmat.bindings._rust'],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

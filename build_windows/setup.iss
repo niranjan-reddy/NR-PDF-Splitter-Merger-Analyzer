@@ -1,5 +1,7 @@
 #define MyAppName "NR PDF Workshop"
-#define MyAppVersion "1.0.0"
+#ifndef MyAppVersion
+#define MyAppVersion "1.1.0"
+#endif
 #define MyAppPublisher "NR"
 #define MyAppExeName "NR PDF Workshop.exe"
 
@@ -14,6 +16,7 @@ DisableProgramGroupPage=yes
 PrivilegesRequiredOverridesAllowed=dialog
 AllowNoIcons=no
 SetupIconFile=app-icon.ico
+LicenseFile=EULA.txt
 OutputDir=..\dist\installer
 OutputBaseFilename=NR-PDF-Workshop-Setup-{#MyAppVersion}
 Compression=lzma
@@ -33,12 +36,33 @@ Name: "launch"; Description: "Launch {#MyAppName} after installation"
 
 [Files]
 Source: "..\dist\NR PDF Workshop\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\dist\Uninstall NR PDF Workshop.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: startmenu
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 Name: "{userappdata}\Microsoft\Internet Explorer\Quick Launch\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: quicklaunch
+Name: "{autoprograms}\{#MyAppName}\Uninstall {#MyAppName}"; Filename: "{app}\Uninstall NR PDF Workshop.exe"; Tasks: startmenu
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName}"; Flags: nowait postinstall skipifsilent; Tasks: launch
+
+[Code]
+function RemoveUserDataRequested(): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), '/REMOVEUSERDATA=1') = 0 then
+      Result := True;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if (CurUninstallStep = usPostUninstall) and RemoveUserDataRequested() then
+  begin
+    DelTree(ExpandConstant('{localappdata}\NR PDF Workshop'), True, True, True);
+  end;
+end;
 
