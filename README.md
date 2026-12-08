@@ -1,7 +1,10 @@
 # NR's PDF Workshop
 
 A Python web application for converting, splitting, merging, compressing, digitally signing,
-merging, and analyzing PDF documents.
+encrypting, and analyzing PDF documents. It now includes a permanent, cross-version User
+Profile, protected-PDF workflow, desktop Exit control, and cache-preserving Windows
+installer and uninstaller behavior.
+
 The responsive browser interface supports uploads, processing indicators, readable validation
 errors, and direct downloads. No Node.js, database, external PDF API, or frontend
 build step is required.
@@ -45,13 +48,23 @@ build step is required.
   clears its displayed report without deleting files. The other forms are
   unaffected. Reset is disabled while processing or cleaning up; if cleanup
   fails, an error is shown and the form is retained so you can retry.
-- **Analyze:** a separate section below the conversion tools shows the uploaded
-  filename, exact file size, page count, encryption status, document metadata,
-  and per-page dimensions, rotation, and orientation. Select multiple PDFs at
-  once to get a separate numbered report for each, in upload order. Author and
-  other common properties are always listed, with **Not provided** for missing
-  values and XMP metadata used as a fallback. Analysis has its own
-  loading indicator and Reset button and does not create downloadable files.
+- **Analyze:** a tabbed section shows the uploaded filename, exact file size,
+  page count, encryption status, document metadata, and per-page dimensions,
+  rotation, and orientation. Select multiple PDFs at once to get a separate
+  numbered report for each, in upload order. Author and other common properties
+  are always listed, with **Not provided** for missing values and XMP metadata
+  used as a fallback.
+- **Compress:** process one or more PDFs and compress embedded raster images and
+  content streams while preserving page geometry. Downloads report original and
+  compressed sizes, savings, page count, and image recompression activity.
+- **Sign:** digitally sign one or more PDFs with PKCS#12/PFX or PEM certificate
+  materials, optional encrypted-source passwords, signing reason/location/contact,
+  and offline field-history suggestions.
+- **Encrypt:** password-protect bulk PDF uploads with AES-256 and provide the
+  document Password plus the configured Master Password as valid open passwords.
+- **Exit and Profile:** a gear icon opens permanent cross-version profile details;
+  a red Exit icon stops the desktop server and closes browser state without
+  deleting local profile, history, cache, or generated files.
 
 ## Requirements
 
@@ -67,6 +80,25 @@ build step is required.
 - Internet access to install dependencies initially. The app itself does not
   need internet access.
 
+## Recent release highlights (2.1.3)
+
+- A tabbed workspace separates **Split PDF**, **Merge PDFs**, **Convert to PDF**,
+  **Analyze / Compress PDFs**, and **Sign / Encrypt PDFs**.
+- PDF compression processes embedded raster images as well as PDF content streams,
+  with balanced JPEG re-encoding and content-stream optimization. Original files
+  are retained when recompression would not reduce the size.
+- Bulk PDF encryption uses a document Password and a permanent User Profile Master
+  Password. Both passwords open the generated document.
+- A large gear icon opens the User Profile and stores name, contact, organization,
+  address, and Master Password outside all application installation directories.
+- Signing fields remember recent reasons, locations, and signer contacts locally.
+  The profile and signing history remain usable across multiple installed versions.
+- A red Exit icon shuts down the local server and closes browser state. Cache,
+  profile, signing history, and generated files remain intact.
+- The Windows installer and uninstaller preserve shared profile and cache data.
+  The installer offers repair, upgrade, retained-older-version, and
+  remove-older-version workflows.
+
 ## Tabs and workflows
 
 The top navigation separates the workshop into five tools:
@@ -79,12 +111,14 @@ The top navigation separates the workshop into five tools:
 
 ### Compress PDFs
 
-Upload one or more unencrypted PDFs. The compressor rewrites PDF content streams
-at compression level 9 and removes avoidable structural redundancy. It does not
-resize pages or re-encode embedded images, so image pixels and visual quality are
-preserved. If the rewritten file would be larger, the original file is retained.
-Generated downloads include original size, compressed size, bytes saved, percent
-saved, and page count.
+Upload one or more unencrypted PDFs. The compressor rewrites PDF content streams,
+reprocesses embedded raster images, and optimizes the resulting document. Eligible
+images are re-encoded at balanced JPEG quality 82 and replace larger encoded image
+streams when the operation reduces size; small or already-efficient images are left
+unchanged. The compressor does not resize pages or alter page content geometry.
+If an output would be larger, the original PDF is retained. Generated downloads
+include original size, compressed size, bytes saved, percent saved, page count,
+and recompressed-image metadata.
 
 ### Signing field history
 
@@ -123,8 +157,9 @@ and confirmation.
 The profile is stored outside application and installer directories in
 `%APPDATA%\NR PDF Workshop Profile\profile.json`. It is shared across all
 installed versions and is not removed by software installation, repair, upgrade,
-or dedicated uninstall choices. Only generated application data in
-`%LOCALAPPDATA%\NR PDF Workshop` is removable.
+or dedicated uninstall choices. Generated application data is stored separately
+under `%LOCALAPPDATA%\NR PDF Workshop`; generated-output cleanup is independent
+of permanent profile preservation.
 
 Set the Master Password before encryption. PDFs use the supplied document
 Password as the user password and the profile Master Password as the owner
@@ -165,10 +200,11 @@ Waitress server; **Python does not need to be installed separately**.
 5. Finish the installation. The desktop/start-menu launcher starts a server only
    on `127.0.0.1` and opens the application in the default browser.
 
-The installed executable is `NR PDF Workshop.exe`. Closing its browser tab does
-not necessarily stop the application server; use Task Manager to end
-`NR PDF Workshop.exe` if needed. Stopping and restarting the application opens
-it on a newly assigned local port.
+The installed executable is `NR PDF Workshop.exe`. Use the red Exit icon next to
+the gear icon for normal desktop shutdown: it stops the local server and closes
+browser state. Closing only the browser tab does not necessarily stop the server;
+use the Exit icon or Task Manager to end `NR PDF Workshop.exe` if needed. Stopping
+and restarting the application opens it on a newly assigned local port.
 
 The application stores generated output under:
 
@@ -177,9 +213,10 @@ The application stores generated output under:
 ```
 
 Original uploads are temporary and generated files expire after one hour by
-default. Uninstalling removes the application and shortcuts but does not
-automatically delete generated output in `%LOCALAPPDATA%`. Remove that folder
-manually if you also want to clear previous results.
+default. Uninstalling removes application files and shortcuts only; it does not
+automatically delete generated output, profile data, signing history, or cache.
+The shared local folders remain available for future installations and repairs.
+Remove generated folders manually only if you also want to clear previous results.
 
 When an older version is detected, the wizard highlights each existing installation and offers:
 
@@ -319,7 +356,7 @@ download links. Files already saved to your computer are not deleted.
 
 ### Analyze PDFs
 
-1. Scroll to **Analyze PDFs**, below the conversion tools.
+1. Open the **Analyze / Compress PDFs** tab and select **Analyze PDFs**.
 2. Choose one or more PDFs (use Ctrl/Cmd or Shift in the file picker) and click **Analyze PDFs**.
 3. Wait for the upload and processing indicator to finish.
 4. Read each file's separate document summary, metadata, and scrollable
@@ -389,6 +426,8 @@ or deletes original files on your computer.
 Analyze Reset clears all its selected files, errors, and displayed reports only.
 Analysis does not store a server-side output job, so there are no analysis
 files to delete. It does not affect results from other operations.
+Compress, Sign, and Encrypt Reset controls clear their own selections and job
+links and delete only their generated output jobs when applicable.
 
 Image and document conversion Reset clears the selected input, errors, and
 download link, and deletes that conversion form's previous output job.
@@ -417,10 +456,10 @@ Never expose Flask debug mode to other users or untrusted networks.
 
 | Path | Purpose |
 |------|---------|
-| `app.py` | Application factory, HTTP routes, validation responses, per-job deletion, download lifecycle, cleanup command |
-| `pdf_tools.py` | PDF reading, summary analysis, range parsing, image/document conversion, page extraction, ordered page merging |
-| `templates\index.html` | Accessible, server-rendered application shell |
-| `static\app.js` | Upload rows, ordering, asynchronous form submission, loading states, download links, independent form resets |
+| `app.py` | Application factory, HTTP routes, profile/history storage, signing, compression, encryption, shutdown, and output lifecycle |
+| `pdf_tools.py` | PDF reading, summary analysis, range parsing, image/document conversion, compression, signing, encryption, and ordered page merging |
+| `templates\index.html` | Accessible tabbed application shell, profile panel, and desktop Exit control |
+| `static\app.js` | Upload rows, ordering, profile/history workflows, asynchronous submissions, downloads, and independent form resets |
 | `static\style.css` | Responsive layout, focus states, spinner, reduced-motion support |
 | `tests\test_app.py` | Standard-library unit and HTTP integration tests with generated PDF fixtures |
 | `requirements.txt` | Runtime dependencies and compatible major-version bounds |
@@ -861,6 +900,13 @@ All API errors return JSON with an `error` string and a non-2xx status.
 | POST | `/api/split` | Multipart `file` (one PDF), `ranges` (text); JSON `files` array and `archive` object |
 | POST | `/api/merge` | Repeated multipart `files` fields in order; JSON `file` object |
 | POST | `/api/analyze` | Repeated multipart `file` fields; JSON `analyses` array in upload order, without an output job or cleanup URL |
+| POST | `/api/compress` | Repeated multipart `files` fields; JSON compressed downloads and image-saving metadata |
+| POST | `/api/sign` | Multipart PDFs and PFX/PEM certificate fields; JSON signed download(s) |
+| POST | `/api/encrypt` | Repeated multipart `files` fields and `password`; JSON encrypted download(s) |
+| GET/POST | `/api/profile` | Read or update permanent local User Profile and Master Password |
+| GET/POST | `/api/signing-history` | Read or append local recent signing-field values |
+| POST | `/api/shutdown` | Shut down the desktop server in desktop mode; restart to launch again |
+| GET | `/api/version` | Return the canonical application version |
 | GET | `/downloads/<job>/<filename>` | Attachment download; 404 if absent, 410 if expired and not yet cleaned |
 | DELETE | `/api/jobs/<job>` | Delete that job's outputs; 204 if deleted or already absent, 409 if cleanup fails |
 
