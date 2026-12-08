@@ -67,6 +67,67 @@ build step is required.
 - Internet access to install dependencies initially. The app itself does not
   need internet access.
 
+## Install the Windows desktop application
+
+A complete Windows installer is available for 64-bit Windows 10 and 11. The
+installer bundles the Python runtime, application dependencies, templates, and
+Waitress server; **Python does not need to be installed separately**.
+
+1. Run `dist/installer/NR-PDF-Workshop-Setup-1.0.0.exe`.
+2. On the Welcome and license pages, review the application details.
+3. Choose the installation location. The wizard supports per-user or elevated
+   installation when Windows administrator access is available.
+4. On the Additional tasks page, choose a Start Menu shortcut, desktop shortcut,
+   optional Quick Launch shortcut, and whether to launch the application after
+   installation. The Start Menu shortcut is selected by default.
+5. Finish the installation. The desktop/start-menu launcher starts a server only
+   on `127.0.0.1` and opens the application in the default browser.
+
+The installed executable is `NR PDF Workshop.exe`. Closing its browser tab does
+not necessarily stop the application server; use Task Manager to end
+`NR PDF Workshop.exe` if needed. Stopping and restarting the application opens
+it on a newly assigned local port.
+
+The application stores generated output under:
+
+```text
+%LOCALAPPDATA%\NR PDF Workshop\outputs
+```
+
+Original uploads are temporary and generated files expire after one hour by
+default. Uninstalling removes the application and shortcuts but does not
+automatically delete generated output in `%LOCALAPPDATA%`. Remove that folder
+manually if you also want to clear previous results.
+
+Microsoft Office document conversion still requires 64-bit or 32-bit Microsoft
+Office desktop applications installed and activated for the signed-in Windows
+user. Image conversion, PDF analysis, split, and merge continue to work without
+Office.
+
+### Build the Windows installer
+
+The packaging scripts are in `build_windows/`.
+
+```powershell
+# One-time build tools
+winget install --id JRSoftware.InnoSetup -e
+python -m pip install -r requirements.txt pyinstaller
+
+# Build the bundled application and installer
+.\build_windows\build.ps1
+```
+
+Build output is written to:
+
+- `dist/NR PDF Workshop/` - standalone on-disk application bundle
+- `dist/installer/NR-PDF-Workshop-Setup-1.0.0.exe` - installable wizard
+
+If Inno Setup is installed in another location, set `ISCC` to the full path of
+`ISCC.exe` before running the build script. The installer is generated from
+`build_windows/setup.iss`; the PyInstaller bundle is generated from
+`build_windows/app.spec`, and `build_windows/launcher.py` starts the local
+server and browser.
+
 ## Quick start on Windows (PowerShell)
 
 Open PowerShell in the project directory, where `app.py` and `requirements.txt`
