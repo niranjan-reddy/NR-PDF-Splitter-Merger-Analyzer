@@ -120,7 +120,7 @@ A complete Windows installer is available for 64-bit Windows 10 and 11. The
 installer bundles the Python runtime, application dependencies, templates, and
 Waitress server; **Python does not need to be installed separately**.
 
-1. Run `dist/installer/NR-PDF-Workshop-Setup-1.1.0.exe`.
+1. Run `dist/installer/NR-PDF-Workshop-Setup-2.1.1.exe`.
 2. On the Welcome and license pages, review the application details.
 3. Choose the installation location. The wizard supports per-user or elevated
    installation when Windows administrator access is available.
@@ -145,6 +145,13 @@ Original uploads are temporary and generated files expire after one hour by
 default. Uninstalling removes the application and shortcuts but does not
 automatically delete generated output in `%LOCALAPPDATA%`. Remove that folder
 manually if you also want to clear previous results.
+
+When an older version is detected, the wizard highlights each existing installation and offers:
+
+- **A — Remove older versions and install new:** the new version is installed first, shortcuts are overridden/recreated, and older installations in different folders are silently removed afterward.
+- **B — Ignore older versions and install new:** the new version is installed and its shortcuts override existing shortcuts; older installation folders are left unchanged.
+
+The final wizard summary highlights the selected mode, destination, and older versions found.
 
 Before installation, the wizard displays and requires acceptance of the End User
 License Agreement. The agreement includes as-is and no-warranty terms, liability
@@ -171,7 +178,7 @@ Office.
 ### Release versioning
 
 The root `VERSION` file is the single source of the application and installer
-version. The initial enhanced release is `1.1.0`:
+version. The current release is `2.1.1`:
 
 - **Major** increment: breaking changes or a new incompatible application release.
 - **Minor** increment: backward-compatible features, such as tabs, compression, signing, or uninstall enhancements.
@@ -180,7 +187,7 @@ version. The initial enhanced release is `1.1.0`:
 Bump the version before building:
 
 ```powershell
-python bump_version.py minor   # 1.1.0 -> 1.2.0
+python bump_version.py minor   # 2.1.1 -> 2.2.0
 python bump_version.py patch   # 1.2.0 -> 1.2.1
 python bump_version.py major   # 1.2.1 -> 2.0.0
 ```
@@ -205,7 +212,7 @@ python -m pip install -r requirements.txt pyinstaller
 Build output is written to:
 
 - `dist/NR PDF Workshop/` - standalone on-disk application bundle
-- `dist/installer/NR-PDF-Workshop-Setup-1.1.0.exe` - installable wizard
+- `dist/installer/NR-PDF-Workshop-Setup-2.1.1.exe` - installable wizard
 
 If Inno Setup is installed in another location, set `ISCC` to the full path of
 `ISCC.exe` before running the build script. The installer is generated from
