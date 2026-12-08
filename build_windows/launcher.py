@@ -39,23 +39,19 @@ def main():
 
     port = available_loopback_port()
     url = f"http://127.0.0.1:{port}"
-    server = threading.Thread(
-        target=serve,
-        args=(create_app(),),
-        kwargs={"host": "127.0.0.1", "port": port, "threads": 4},
-        daemon=True,
-    )
-    server.start()
+    def open_browser():
+        for _ in range(100):
+            try:
+                with socket.create_connection(("127.0.0.1", port), timeout=0.1):
+                    break
+            except OSError:
+                time.sleep(0.05)
+        webbrowser.open(url, new=1, autoraise=True)
 
-    for _ in range(100):
-        try:
-            with socket.create_connection(("127.0.0.1", port), timeout=0.1):
-                break
-        except OSError:
-            time.sleep(0.05)
+    browser_thread = threading.Thread(target=open_browser, daemon=True)
+    browser_thread.start()
 
-    webbrowser.open(url, new=1, autoraise=True)
-    server.join()
+    serve(create_app(), host="127.0.0.1", port=port, threads=4)
 
 
 if __name__ == "__main__":
