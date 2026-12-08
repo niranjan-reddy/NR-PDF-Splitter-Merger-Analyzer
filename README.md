@@ -148,6 +148,7 @@ manually if you also want to clear previous results.
 
 When an older version is detected, the wizard highlights each existing installation and offers:
 
+- **Same version repair:** when the exact installed version is found, the installer automatically offers repair and overwrites application files without uninstalling or deleting `%LOCALAPPDATA%\NR PDF Workshop` cached data/user files.
 - **A — Remove older versions and install new:** the new version is installed first, shortcuts are overridden/recreated, and older installations in different folders are silently removed afterward.
 - **B — Ignore older versions and install new:** the new version is installed and its shortcuts override existing shortcuts; older installation folders are left unchanged.
 
