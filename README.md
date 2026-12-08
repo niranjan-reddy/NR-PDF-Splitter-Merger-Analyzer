@@ -1,5 +1,16 @@
 # NR's PDF Workshop
 
+## License
+
+This is proprietary, source-available software, not open-source software. The
+[NR PDF Workshop Proprietary Non-Commercial License, Version 1.0](LICENSE)
+permits unmodified private non-commercial use and non-commercial use by
+charities and not-for-profit organizations. Commercial use, modifications,
+redistribution, and rebranding require the owner's prior written permission.
+Please retain attribution to NR and the original repository; see the license
+for the complete terms and permission requests. Third-party components have
+their own licenses.
+
 A Python web application for converting, splitting, merging, compressing, digitally signing,
 encrypting, and analyzing PDF documents. It now includes a permanent, cross-version User
 Profile, protected-PDF workflow, desktop Exit control, and cache-preserving Windows

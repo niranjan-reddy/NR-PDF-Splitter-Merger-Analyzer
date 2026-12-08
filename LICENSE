@@ -1,0 +1,77 @@
+NR PDF Workshop Proprietary Non-Commercial License, Version 1.0
+
+Copyright (c) NR (GitHub: niranjan-reddy). All rights reserved.
+Original repository: https://github.com/niranjan-reddy/NR-PDF-Workshop
+
+1. Scope and permission
+
+This license applies to NR PDF Workshop's original source code, application,
+documentation, branding, and other project materials made available under this
+license (the "Software"), to the extent owned or controlled by NR (the "Owner").
+Subject to these terms, the Owner grants you a limited, non-exclusive,
+non-transferable, non-sublicensable license to download, install, copy as
+reasonably necessary, and run the unmodified Software free of charge for:
+
+  (a) private, personal, non-commercial purposes; or
+  (b) non-commercial activities of a charity or not-for-profit organization.
+
+Commercial use includes use by or for a business, use in connection with paid
+products or services, and use primarily intended for commercial advantage or
+monetary compensation. A charity's or not-for-profit organization's commercial
+activities are not permitted under this license. If in doubt, seek permission.
+
+2. Restrictions and attribution
+
+Without the Owner's prior written permission, you may not:
+
+  - use the Software commercially or provide it as a hosted or managed service;
+  - modify, adapt, or create derivative works of the Software, including changes
+    to the user interface or backend functionality;
+  - distribute, publish, sublicense, sell, rent, or otherwise make the Software
+    or derivative works available to others, including as part of another product;
+  - release, market, or represent the Software or a derivative under another
+    name, or remove or alter its attribution, branding, or proprietary notices; or
+  - use the Owner's name or branding to suggest endorsement or affiliation.
+
+You must preserve all copyright, license, and attribution notices in your copies.
+When identifying or attributing the Software, credit NR (GitHub: niranjan-reddy)
+and the original repository at the URL above. Any permission to modify or
+distribute must be obtained in writing and is subject to the terms of that
+permission, including attribution to NR and the original repository.
+
+No rights are granted except those expressly stated. These restrictions apply
+only to the extent permitted by applicable law and do not limit rights that
+cannot legally be restricted. Public availability of the repository is not a
+grant of additional rights; applicable GitHub terms may provide users with
+platform-specific rights, including viewing and forking a public repository.
+
+3. Ownership and third-party materials
+
+The Owner retains all rights, title, and interest in the Software. No trademark
+or patent license is granted except as necessarily required for the expressly
+permitted use. Third-party components remain subject to their own licenses;
+this license does not override rights granted by those licenses. You are
+responsible for complying with applicable third-party terms.
+
+4. Termination
+
+Your license terminates automatically if you breach these terms. On termination,
+you must stop using the Software and delete your copies, except where retention
+is required by law. Termination does not affect provisions intended to survive,
+including ownership, disclaimers, and limitations of liability.
+
+5. Disclaimer and limitation of liability
+
+THE SOFTWARE IS PROVIDED "AS IS" AND "AS AVAILABLE", WITHOUT WARRANTY OF ANY
+KIND, EXPRESS, IMPLIED, OR STATUTORY, INCLUDING MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE, TITLE, AND NON-INFRINGEMENT. TO THE MAXIMUM EXTENT PERMITTED
+BY LAW, THE OWNER AND CONTRIBUTORS ARE NOT LIABLE FOR ANY CLAIM, DAMAGES, OR
+OTHER LIABILITY ARISING FROM OR RELATED TO THE SOFTWARE OR ITS USE, INCLUDING
+LOSS OF DATA, PROFITS, OR BUSINESS, EVEN IF ADVISED OF THE POSSIBILITY.
+NOTHING IN THIS LICENSE EXCLUDES LIABILITY THAT CANNOT BE EXCLUDED BY LAW.
+
+6. Permission requests
+
+For commercial use, modifications, redistribution, rebranding, or other uses
+not expressly permitted above, request prior written permission from the Owner
+through the original GitHub repository or the Owner's GitHub profile.
