@@ -103,6 +103,7 @@ function showResults(container, data, operation) {
           ["Compressed", `${file.compressed_size.toLocaleString()} bytes (${(file.compressed_size / 1048576).toFixed(2)} MiB)`],
           ["Saved", `${file.saved_bytes.toLocaleString()} bytes (${file.saved_percent}% )`],
           ["Pages", file.page_count],
+          ["Images recompressed", file.recompressed_images || 0],
         ]) {
           const term = document.createElement("dt"); term.textContent = label;
           const valueNode = document.createElement("dd"); valueNode.textContent = value;

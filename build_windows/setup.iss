@@ -55,6 +55,9 @@ var
   ExistingVersions: TStringList;
   ExistingPaths: TStringList;
   ExistingUninstallers: TStringList;
+  SameNames: TStringList;
+  SameVersions: TStringList;
+  SamePaths: TStringList;
 
 function RemoveUserDataRequested(): Boolean;
 var
@@ -107,11 +110,15 @@ var
   I: Integer;
   Key, Name, DisplayVersion, InstallLocation, UninstallString: String;
   NewVersion: String;
+  Cmp: Integer;
 begin
   ExistingNames.Clear;
   ExistingVersions.Clear;
+  SameNames.Clear;
+  SameVersions.Clear;
   ExistingPaths.Clear;
   ExistingUninstallers.Clear;
+  SamePaths.Clear;
   NewVersion := '{#MyAppVersion}';
 
   for Root := 0 to 1 do
@@ -157,18 +164,34 @@ begin
         RegQueryStringValue(HKLM, Key, 'UninstallString', UninstallString);
       end;
 
-      if (Pos('{#MyAppName}', Name) = 1) and
-         ((DisplayVersion = '') or (CompareVersionText(DisplayVersion, NewVersion) < 0)) then
+      if Pos('{#MyAppName}', Name) = 1 then
       begin
-        if ExistingPaths.IndexOf(InstallLocation) = -1 then
+        if DisplayVersion = '' then
+          Cmp := -1
+        else
+          Cmp := CompareVersionText(DisplayVersion, NewVersion);
+
+        if Cmp = 0 then
         begin
-          ExistingNames.Add(Name);
-          if DisplayVersion = '' then
-            ExistingVersions.Add('Version not reported')
-          else
-            ExistingVersions.Add(DisplayVersion);
-          ExistingPaths.Add(InstallLocation);
-          ExistingUninstallers.Add(UninstallString);
+          if SamePaths.IndexOf(InstallLocation) = -1 then
+          begin
+            SameNames.Add(Name);
+            SameVersions.Add(DisplayVersion);
+            SamePaths.Add(InstallLocation);
+          end;
+        end
+        else if Cmp < 0 then
+        begin
+          if ExistingPaths.IndexOf(InstallLocation) = -1 then
+          begin
+            ExistingNames.Add(Name);
+            if DisplayVersion = '' then
+              ExistingVersions.Add('Version not reported')
+            else
+              ExistingVersions.Add(DisplayVersion);
+            ExistingPaths.Add(InstallLocation);
+            ExistingUninstallers.Add(UninstallString);
+          end;
         end;
       end;
     end;
@@ -180,7 +203,11 @@ var
   I: Integer;
   ChoiceText, SummaryText: String;
 begin
-  if UpgradeChoicePage.SelectedValueIndex = 0 then
+  if SameNames.Count > 0 then
+    ChoiceText := 'Repair - reinstall version {#MyAppVersion} while keeping cached data and user files.'
+  else if ExistingNames.Count = 0 then
+    ChoiceText := 'Standard installation - no older or matching version detected.'
+  else if UpgradeChoicePage.SelectedValueIndex = 0 then
     ChoiceText := 'A - Remove older installations after installing version {#MyAppVersion}; shortcuts will be recreated.'
   else
     ChoiceText := 'B - Ignore older installations and install version {#MyAppVersion}; existing shortcuts will be overridden.';
@@ -192,6 +219,12 @@ begin
                  'Older versions found: ' + IntToStr(ExistingNames.Count) + #13#10;
   for I := 0 to ExistingNames.Count - 1 do
     SummaryText := SummaryText + '  - ' + ExistingNames[I] + ' | ' + ExistingVersions[I] + ' | ' + ExistingPaths[I] + #13#10;
+  if SameNames.Count > 0 then
+  begin
+    SummaryText := SummaryText + 'Same-version repair found: ' + IntToStr(SameNames.Count) + #13#10;
+    for I := 0 to SameNames.Count - 1 do
+      SummaryText := SummaryText + '  - ' + SameNames[I] + ' | ' + SameVersions[I] + ' | ' + SamePaths[I] + #13#10;
+  end;
   ExistingMemo.Lines.Text := SummaryText;
 end;
 
@@ -205,6 +238,8 @@ begin
     ExistingText := ExistingText + '  - ' + ExistingNames[I] + ' | ' + ExistingVersions[I] + ' | ' + ExistingPaths[I] + #13#10;
   if ExistingText = '' then
     ExistingText := '  No older versions were detected.';
+  for I := 0 to SameNames.Count - 1 do
+    ExistingText := ExistingText + '  [SAME VERSION - REPAIR] ' + SameNames[I] + ' | ' + SameVersions[I] + ' | ' + SamePaths[I] + #13#10;
 
   UpgradeChoicePage := CreateInputOptionPage(wpSelectTasks, 'Existing installations detected', 'Choose how this installer should handle older versions.', 'Highlighted older installations:', True, False);
   ExistingMemo := TNewMemo.Create(UpgradeChoicePage);
@@ -218,8 +253,19 @@ begin
   ExistingMemo.Font.Color := $000080FF;
   ExistingMemo.Lines.Text := ExistingText;
 
-  UpgradeChoicePage.Add('A - Remove older versions and install the new version.');
-  UpgradeChoicePage.Add('B - Ignore older versions and install the new version.');
+  if SameNames.Count > 0 then
+  begin
+    UpgradeChoicePage.Add('Repair - reinstall this version without removing cached data or user files.');
+  end
+  else if ExistingNames.Count = 0 then
+  begin
+    UpgradeChoicePage.Add('Standard installation - no older or matching version detected.');
+  end
+  else
+  begin
+    UpgradeChoicePage.Add('A - Remove older versions and install the new version.');
+    UpgradeChoicePage.Add('B - Ignore older versions and install the new version.');
+  end;
   UpgradeChoicePage.Values[0] := True;
 end;
 
@@ -229,6 +275,9 @@ begin
   ExistingVersions := TStringList.Create;
   ExistingPaths := TStringList.Create;
   ExistingUninstallers := TStringList.Create;
+  SameNames := TStringList.Create;
+  SameVersions := TStringList.Create;
+  SamePaths := TStringList.Create;
   ScanExistingInstallations;
   CreateUpgradePages;
 end;
@@ -239,6 +288,9 @@ begin
   if ExistingVersions <> nil then ExistingVersions.Free;
   if ExistingPaths <> nil then ExistingPaths.Free;
   if ExistingUninstallers <> nil then ExistingUninstallers.Free;
+  if SameNames <> nil then SameNames.Free;
+  if SameVersions <> nil then SameVersions.Free;
+  if SamePaths <> nil then SamePaths.Free;
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
@@ -273,7 +325,7 @@ begin
   if CurStep = ssPostInstall then
   begin
     RecreateApplicationShortcuts;
-    if (ExistingNames.Count > 0) and (UpgradeChoicePage <> nil) and (UpgradeChoicePage.SelectedValueIndex = 0) then
+    if (SameNames.Count = 0) and (ExistingNames.Count > 0) and (UpgradeChoicePage <> nil) and (UpgradeChoicePage.SelectedValueIndex = 0) then
     begin
       AppLocation := ExpandConstant('{app}');
       for I := 0 to ExistingPaths.Count - 1 do

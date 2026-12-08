@@ -101,6 +101,19 @@ class AppTests(unittest.TestCase):
         downloaded = self.download(file["url"])
         self.assertEqual(widths(downloaded), [101, 102, 103, 104])
 
+    def test_compress_recompresses_embedded_images(self):
+        image = Image.effect_noise((600, 600), 150).convert("RGB")
+        pdf_stream = io.BytesIO()
+        image.save(pdf_stream, "PDF", resolution=150.0, quality=100)
+        response = self.client.post("/api/compress", data={
+            "files": [(io.BytesIO(pdf_stream.getvalue()), "image-document.pdf")],
+        })
+        self.assertEqual(response.status_code, 200)
+        file = response.get_json()["files"][0]
+        self.assertGreater(file["recompressed_images"], 0)
+        downloaded = self.download(file["url"])
+        self.assertLessEqual(len(downloaded), len(pdf_stream.getvalue()))
+
     def test_compress_requires_pdf_upload(self):
         response = self.client.post("/api/compress", data={})
         self.assertEqual(response.status_code, 400)

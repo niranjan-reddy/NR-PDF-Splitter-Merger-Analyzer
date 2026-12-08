@@ -13,6 +13,7 @@ from pathlib import Path
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pypdf import PdfReader, PdfWriter
 from pypdf.errors import PdfReadError
+from pypdf.generic import NameObject, NumberObject, StreamObject
 from werkzeug.datastructures import FileStorage
 from werkzeug.utils import secure_filename
 
@@ -334,6 +335,84 @@ def merge_pdfs(readers: list[PdfReader], destination: Path) -> int:
     return page_count
 
 
+def _recompress_page_images(page, writer: PdfWriter, quality: int = 82) -> tuple[int, int]:
+    """Recompress embedded raster images; preserve dimensions and text streams."""
+    try:
+        resources = page.get("/Resources")
+        if resources is not None:
+            resources = resources.get_object()
+        xobjects = resources.get("/XObject") if resources is not None else None
+        if xobjects is not None:
+            xobjects = xobjects.get_object()
+        if not xobjects:
+            return 0, 0
+
+        extracted = list(page.images.items())
+        if not extracted:
+            return 0, 0
+
+        recompressed = 0
+        saved_bytes = 0
+        for name, image_file in extracted:
+            stream = xobjects.get(name)
+            if stream is None:
+                continue
+            if hasattr(stream, "get_object"):
+                stream = stream.get_object()
+
+            try:
+                pil_image = image_file.image
+                if pil_image is None:
+                    continue
+                pil_image = ImageOps.exif_transpose(pil_image)
+
+                if pil_image.mode in ("RGBA", "LA", "PA"):
+                    background = Image.new("RGB", pil_image.size, "white")
+                    alpha = pil_image.getchannel("A")
+                    background.paste(pil_image.convert("RGB"), mask=alpha)
+                    pil_image = background
+                elif pil_image.mode == "CMYK":
+                    pil_image = pil_image.convert("RGB")
+                elif pil_image.mode not in ("RGB", "L"):
+                    pil_image = pil_image.convert("RGB")
+
+                if pil_image.width < 16 or pil_image.height < 16:
+                    continue
+
+                encoded = io.BytesIO()
+                pil_image.save(
+                    encoded,
+                    format="JPEG",
+                    quality=quality,
+                    optimize=True,
+                    progressive=True,
+                    subsampling=1,
+                )
+                jpeg = encoded.getvalue()
+                original_length = len(image_file.data)
+                if len(jpeg) >= original_length:
+                    continue
+
+                replacement = StreamObject()
+                replacement.set_data(jpeg)
+                replacement[NameObject("/Subtype")] = NameObject("/Image")
+                replacement[NameObject("/Filter")] = NameObject("/DCTDecode")
+                replacement[NameObject("/Width")] = NumberObject(pil_image.width)
+                replacement[NameObject("/Height")] = NumberObject(pil_image.height)
+                replacement[NameObject("/BitsPerComponent")] = NumberObject(8)
+                replacement[NameObject("/ColorSpace")] = NameObject(
+                    "/DeviceGray" if pil_image.mode == "L" else "/DeviceRGB"
+                )
+                xobjects[NameObject(name)] = writer._add_object(replacement)
+                recompressed += 1
+                saved_bytes += original_length - len(jpeg)
+            except (AttributeError, OSError, ValueError, KeyError, TypeError, PdfReadError):
+                continue
+        return recompressed, saved_bytes
+    except (AttributeError, OSError, ValueError, KeyError, TypeError, PdfReadError):
+        return 0, 0
+
+
 def compress_pdf(upload: FileStorage, destination: Path) -> dict:
     filename = upload.filename or ""
     if not filename:
@@ -355,9 +434,18 @@ def compress_pdf(upload: FileStorage, destination: Path) -> dict:
     name = f"{stem}_compressed.pdf"
 
     with PdfWriter() as writer:
-        writer.append(reader)
+        for page in reader.pages:
+            writer.add_page(page)
+        recompressed_images = 0
+        image_saved = 0
         for page in writer.pages:
-            page.compress_content_streams(level=9)
+            count, saved = _recompress_page_images(page, writer, quality=82)
+            try:
+                page.compress_content_streams(level=9)
+            except (PdfReadError, ValueError, KeyError):
+                pass
+            recompressed_images += count
+            image_saved += saved
         writer.write(destination / name)
 
     output_path = destination / name
@@ -373,6 +461,8 @@ def compress_pdf(upload: FileStorage, destination: Path) -> dict:
         "compressed_size": compressed_bytes,
         "saved_bytes": saved,
         "saved_percent": round(saved * 100 / original_size, 1) if original_size else 0,
+        "recompressed_images": recompressed_images,
+        "image_saved_bytes": image_saved,
     }
 
 
