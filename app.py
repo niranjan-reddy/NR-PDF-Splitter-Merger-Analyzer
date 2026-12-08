@@ -1,6 +1,7 @@
 """Flask application and temporary download lifecycle."""
 
 import json
+import logging
 import os
 import threading
 import re
@@ -8,12 +9,13 @@ import shutil
 import tempfile
 import time
 from datetime import datetime
+from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from uuid import uuid4
 from zipfile import ZIP_DEFLATED, ZipFile
 
 import click
-from flask import Flask, jsonify, render_template, request, send_from_directory, url_for
+from flask import Flask, g, jsonify, render_template, request, send_from_directory, url_for
 from pypdf.errors import PdfReadError
 from werkzeug.exceptions import HTTPException
 
@@ -53,6 +55,23 @@ def create_app(test_config=None):
         raise ValueError("MAX_UPLOAD_MB must be positive.")
     output_root = Path(app.config["OUTPUT_DIR"]).resolve()
     output_root.mkdir(parents=True, exist_ok=True)
+
+    log_path = Path(app.config.get("LOG_FILE") or os.environ.get(
+        "PDF_LOG_FILE", str(output_root.parent / "application.log")
+    )).resolve()
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    logger = logging.Logger(f"pdf_workshop.{id(app)}", logging.INFO)
+    formatter = logging.Formatter("%(asctime)s %(levelname)s %(message)s")
+    file_handler = RotatingFileHandler(
+        log_path, maxBytes=10 * 1024 * 1024, backupCount=1, encoding="utf-8", delay=True
+    )
+    file_handler.setFormatter(formatter)
+    logger.addHandler(file_handler)
+    console_handler = logging.StreamHandler()
+    console_handler.setFormatter(formatter)
+    logger.addHandler(console_handler)
+    app.logger = logger
+    app.logger.info("Application initialized")
 
     profile_path = Path(app.config.get(
         "USER_PROFILE_FILE",
@@ -177,6 +196,7 @@ def create_app(test_config=None):
     def cleanup_command():
         """Remove expired output directories."""
         cleanup_outputs()
+        app.logger.info("Expired output cleanup completed")
         click.echo("Expired outputs removed.")
 
     @app.get("/")
@@ -494,8 +514,17 @@ def create_app(test_config=None):
     def server_error(error):
         return jsonify(error="Processing failed unexpectedly. Please check the server logs."), 500
 
+    @app.before_request
+    def start_request_timer():
+        g.request_started = time.monotonic()
+
     @app.after_request
     def response_headers(response):
+        if request.endpoint != "static":
+            elapsed = (time.monotonic() - g.get("request_started", time.monotonic())) * 1000
+            level = logging.WARNING if response.status_code >= 400 else logging.INFO
+            app.logger.log(level, "Request method=%s endpoint=%s status=%s duration_ms=%.0f",
+                           request.method, request.endpoint or "unmatched", response.status_code, elapsed)
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"

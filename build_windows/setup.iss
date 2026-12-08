@@ -1,6 +1,6 @@
 #define MyAppName "NR PDF Workshop"
 #ifndef MyAppVersion
-#define MyAppVersion "2.1.3"
+#define MyAppVersion "2.2.0"
 #endif
 #define MyAppPublisher "NR"
 #define MyAppExeName "NR PDF Workshop.exe"
@@ -204,7 +204,7 @@ begin
   else if ExistingNames.Count = 0 then
     ChoiceText := 'Standard installation - no older or matching version detected.'
   else if UpgradeChoicePage.SelectedValueIndex = 0 then
-    ChoiceText := 'A - Remove older installations after installing version {#MyAppVersion}; shortcuts will be recreated.'
+    ChoiceText := 'A - Remove older installations before installing version {#MyAppVersion}.'
   else
     ChoiceText := 'B - Ignore older installations and install version {#MyAppVersion}; existing shortcuts will be overridden.';
 
@@ -313,36 +313,58 @@ begin
     CreateShellLink(DesktopDir + '\{#MyAppName}.lnk', '{#MyAppName}', AppExe, '', ExpandConstant('{app}'), AppExe, 0, 1);
 end;
 
-procedure CurStepChanged(CurStep: TSetupStep);
+function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
-  I: Integer;
+  I, ResultCode: Integer;
   OldLocation, AppLocation, Unins: String;
 begin
-  if CurStep = ssPostInstall then
+  Result := '';
+  if (SameNames.Count = 0) and (ExistingNames.Count > 0) and
+     (UpgradeChoicePage <> nil) and (UpgradeChoicePage.SelectedValueIndex = 0) then
   begin
-    RecreateApplicationShortcuts;
-    if (SameNames.Count = 0) and (ExistingNames.Count > 0) and (UpgradeChoicePage <> nil) and (UpgradeChoicePage.SelectedValueIndex = 0) then
+    AppLocation := RemoveBackslashUnlessRoot(ExpandFileName(ExpandConstant('{app}')));
+    for I := 0 to ExistingPaths.Count - 1 do
     begin
-      AppLocation := ExpandConstant('{app}');
-      for I := 0 to ExistingPaths.Count - 1 do
+      OldLocation := ExistingPaths[I];
+      if OldLocation = '' then
       begin
-        OldLocation := ExistingPaths[I];
-        if (OldLocation <> '') and (CompareText(OldLocation, AppLocation) <> 0) then
+        Result := 'Cannot remove an older installation because its location is missing. Remove it manually and retry.';
+        exit;
+      end;
+      OldLocation := RemoveBackslashUnlessRoot(ExpandFileName(OldLocation));
+      if CompareText(OldLocation, AppLocation) <> 0 then
+      begin
+        if (Pos(Lowercase(AddBackslash(OldLocation)), Lowercase(AddBackslash(AppLocation))) = 1) or
+           (Pos(Lowercase(AddBackslash(AppLocation)), Lowercase(AddBackslash(OldLocation))) = 1) then
         begin
-          Unins := OldLocation + '\unins000.exe';
-          if FileExists(Unins) then
-            Exec(Unins, '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NOCLOSEAPPLICATIONS /REMOVEUSERDATA=0', OldLocation, SW_HIDE, ewWaitUntilTerminated, I)
-          else
-          begin
-            Unins := ExistingUninstallers[I];
-            if Unins <> '' then
-              Exec(Unins, '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NOCLOSEAPPLICATIONS /REMOVEUSERDATA=0', OldLocation, SW_HIDE, ewWaitUntilTerminated, I);
-          end;
+          Result := 'The new and older installation folders overlap. Choose a separate folder and retry.';
+          exit;
+        end;
+        Unins := OldLocation + '\unins000.exe';
+        if not FileExists(Unins) then
+        begin
+          Result := 'Cannot find the uninstaller for the older installation at ' + OldLocation + '. Remove it manually and retry.';
+          exit;
+        end;
+        if not Exec(Unins, '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NOCLOSEAPPLICATIONS /REMOVEUSERDATA=0', OldLocation, SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+        begin
+          Result := 'Could not start the older uninstaller at ' + OldLocation + '. Remove it manually and retry.';
+          exit;
+        end;
+        if ResultCode <> 0 then
+        begin
+          Result := 'The older uninstaller at ' + OldLocation + ' failed (exit code ' + IntToStr(ResultCode) + '). Remove it manually and retry.';
+          exit;
         end;
       end;
-      RecreateApplicationShortcuts;
     end;
   end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+    RecreateApplicationShortcuts;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

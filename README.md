@@ -228,7 +228,7 @@ A complete Windows installer is available for 64-bit Windows 10 and 11. The
 installer bundles the Python runtime, application dependencies, templates, and
 Waitress server; **Python does not need to be installed separately**.
 
-1. Run `dist/installer/NR-PDF-Workshop-Setup-2.1.3.exe`.
+1. Run `dist/installer/NR-PDF-Workshop-Setup-2.2.0.exe`.
 2. On the Welcome and license pages, review the application details.
 3. Choose the installation location. The wizard supports per-user or elevated
    installation when Windows administrator access is available.
@@ -264,7 +264,7 @@ Remove generated folders manually only if you also want to clear previous result
 When an older version is detected, the wizard highlights each existing installation and offers:
 
 - **Same version repair:** when the exact installed version is found, the installer automatically offers repair and overwrites application files without uninstalling or deleting `%LOCALAPPDATA%\NR PDF Workshop` cached data/user files.
-- **A — Remove older versions and install new:** the new version is installed first, shortcuts are overridden/recreated, and older installations in different folders are silently removed afterward.
+- **A — Remove older versions and install new:** older installations in different folders are removed first, then the new version is installed and shortcuts are recreated. If removal fails, setup stops; if installation subsequently fails, the removed version must be reinstalled. An upgrade in the same folder is installed in place.
 - **B — Ignore older versions and install new:** the new version is installed and its shortcuts override existing shortcuts; older installation folders are left unchanged.
 
 The final wizard summary highlights the selected mode, destination, and older versions found.
@@ -294,7 +294,7 @@ Office.
 ### Release versioning
 
 The root `VERSION` file is the single source of the application and installer
-version. The current release is `2.1.3`:
+version. The current release is `2.2.0`:
 
 - **Major** increment: breaking changes or a new incompatible application release.
 - **Minor** increment: backward-compatible features, such as tabs, compression, signing, or uninstall enhancements.
@@ -303,7 +303,7 @@ version. The current release is `2.1.3`:
 Bump the version before building:
 
 ```powershell
-python bump_version.py minor   # 2.1.3 -> 2.2.0
+python bump_version.py minor   # 2.2.0 -> 2.3.0
 python bump_version.py patch   # 1.2.0 -> 1.2.1
 python bump_version.py major   # 1.2.1 -> 2.0.0
 ```
@@ -328,7 +328,7 @@ python -m pip install -r requirements.txt pyinstaller
 Build output is written to:
 
 - `dist/NR PDF Workshop/` - standalone on-disk application bundle
-- `dist/installer/NR-PDF-Workshop-Setup-2.1.3.exe` - installable wizard
+- `dist/installer/NR-PDF-Workshop-Setup-2.2.0.exe` - installable wizard
 
 If Inno Setup is installed in another location, set `ISCC` to the full path of
 `ISCC.exe` before running the build script. The installer is generated from
@@ -559,6 +559,24 @@ Set environment variables **before starting the server**:
 | `MAX_UPLOAD_MB` | `100` | Positive integer; total multipart request size, including all PDFs and form overhead, in MiB |
 | `OUTPUT_TTL_SECONDS` | `3600` | Positive integer; time generated downloads remain valid after processing completes |
 | `PDF_OUTPUT_DIR` | `instance\outputs` beside `app.py` | Directory for generated results; an absolute path is recommended |
+| `PDF_LOG_FILE` | `application.log` beside the output directory | Absolute path for the application log; the server account must be able to write to its parent directory |
+
+The application logs startup, request endpoint, HTTP status, and elapsed time at
+INFO level, and errors at WARNING or ERROR level, to both stderr and the log
+file. Static assets are excluded. Request bodies, query strings, filenames and
+download links are not included in the request summary. Unexpected exception
+tracebacks and library error messages can nevertheless contain sensitive details;
+restrict access to logs and review them before sharing. The active file rotates
+at 10 MiB, retaining one previous file (`application.log.1`), so the two files
+can together use approximately 20 MiB. A single unusually large log entry can
+exceed the limit. The desktop launcher hides its console, but the file remains
+available; its separate `launcher.log` records launcher failures.
+
+Rotation is intended for one process per log file. Give concurrent server
+instances and scheduled cleanup commands distinct `PDF_LOG_FILE` paths; on
+Linux, keep those paths under an allowed `ReadWritePaths` directory. The
+default location follows `PDF_OUTPUT_DIR`, including the desktop Local AppData
+output location.
 
 ```powershell
 $env:MAX_UPLOAD_MB = "200"

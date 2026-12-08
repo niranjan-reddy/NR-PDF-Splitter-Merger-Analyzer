@@ -1,4 +1,5 @@
 import io
+import logging
 import os
 import sys
 import tempfile
@@ -7,6 +8,7 @@ import unittest
 from types import ModuleType, SimpleNamespace
 from unittest.mock import patch
 from pathlib import Path
+from typing import cast
 from zipfile import ZipFile
 
 from PIL import Image
@@ -73,6 +75,8 @@ class AppTests(unittest.TestCase):
         self.client = self.app.test_client()
 
     def tearDown(self):
+        for handler in self.app.logger.handlers:
+            handler.close()
         self.directory.cleanup()
 
     def download(self, url):
@@ -86,6 +90,30 @@ class AppTests(unittest.TestCase):
         return self.client.post("/api/split", data={
             "file": (pdf_bytes(), "report.pdf"), "ranges": ranges,
         })
+
+    def test_application_logging_and_rotation(self):
+        log_file = self.root.parent / "application.log"
+        self.client.post("/api/encrypt?secret=query-secret", data={"password": "password-secret"})
+        contents = log_file.read_text(encoding="utf-8")
+        self.assertIn("Application initialized", contents)
+        self.assertIn("endpoint=encrypt status=400", contents)
+        self.assertNotIn("query-secret", contents)
+        self.assertNotIn("password-secret", contents)
+        handler = self.app.logger.handlers[0]
+        self.assertEqual(handler.maxBytes, 10 * 1024 * 1024)
+        self.assertEqual(handler.backupCount, 1)
+        handler.maxBytes = 250
+        for _ in range(10):
+            self.client.get("/api/version")
+        self.assertTrue(log_file.with_name("application.log.1").exists())
+        self.assertLessEqual(log_file.stat().st_size, handler.maxBytes)
+
+    def test_application_logs_to_console(self):
+        stream = io.StringIO()
+        handler = cast(logging.StreamHandler, self.app.logger.handlers[1])
+        with patch.object(handler, "stream", stream):
+            self.client.get("/api/version")
+        self.assertIn("endpoint=application_version status=200", stream.getvalue())
 
     def test_compress_pdfs_returns_metadata_and_downloads(self):
         response = self.client.post("/api/compress", data={
@@ -218,9 +246,9 @@ class AppTests(unittest.TestCase):
         self.assertIn(b'id="sign-title"', response.data)
         self.assertIn(b'app-version', response.data)
         self.assertIn(b'id="exit-app"', response.data)
-        self.assertIn(b'v2.1.3', response.data)
+        self.assertIn(b'v2.2.0', response.data)
         version = self.client.get("/api/version")
-        self.assertEqual(version.get_json()["version"], "2.1.3")
+        self.assertEqual(version.get_json()["version"], "2.2.0")
         self.assertGreater(response.data.index(b'id="analyze-title"'),
                            response.data.index(b'id="merge-title"'))
         self.assertIn("script-src 'self'", response.headers["Content-Security-Policy"])
